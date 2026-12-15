@@ -1,0 +1,429 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { STLExporter } from 'three/addons/exporters/STLExporter.js';
+import { V, fromThree, P, CONFIGS, MATERIALES, construirModelo, envolvente } from './modelo.js';
+
+const $ = (s) => document.querySelector(s);
+const fmt = (n, d = 0) => n.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+// ---------------------------------------------------------------------------
+// Escena
+// ---------------------------------------------------------------------------
+const vp = $('#viewport');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.localClippingEnabled = true;
+vp.appendChild(renderer.domElement);
+
+const labels = new CSS2DRenderer();
+labels.domElement.className = 'capa-etiquetas';
+vp.appendChild(labels.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xeef1f5);
+
+const persp = new THREE.PerspectiveCamera(35, 1, 10, 100000);
+const orto = new THREE.OrthographicCamera(-1, 1, 1, -1, -100000, 100000);
+let camera = persp;
+persp.position.copy(V(4200, -5200, 3000));
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.target.copy(V(0, 0, 400));
+controls.screenSpacePanning = true;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1.6));
+const sol = new THREE.DirectionalLight(0xffffff, 2.2);
+sol.position.copy(V(2500, -3000, 6000));
+sol.castShadow = true;
+sol.shadow.mapSize.set(2048, 2048);
+Object.assign(sol.shadow.camera, { left: -2500, right: 2500, top: 2500, bottom: -2500, near: 100, far: 15000 });
+scene.add(sol);
+
+const suelo = new THREE.Mesh(new THREE.PlaneGeometry(20000, 20000), new THREE.ShadowMaterial({ opacity: 0.18 }));
+suelo.rotation.x = -Math.PI / 2; suelo.receiveShadow = true;
+scene.add(suelo);
+
+const rejilla = new THREE.Group();
+const g1 = new THREE.GridHelper(8000, 80, 0xb8c0cc, 0xd3d9e1); // 100 mm
+const g2 = new THREE.GridHelper(8000, 8, 0x8e99a8, 0x8e99a8);   // 1 m
+g1.position.y = 0.5; g2.position.y = 1;
+rejilla.add(g1, g2);
+scene.add(rejilla);
+
+// ejes del plano (X rojo, Y verde, Z azul)
+const ejes = new THREE.Group();
+for (const [d, c, t] of [[[1, 0, 0], 0xd9443f, 'X'], [[0, 1, 0], 0x2e9e5b, 'Y'], [[0, 0, 1], 0x2f6fd6, 'Z']]) {
+  ejes.add(new THREE.ArrowHelper(V(...d).normalize(), V(0, 0, 2), 600, c, 60, 30));
+  const e = etiqueta(t, 'eje'); e.position.copy(V(d[0] * 680, d[1] * 680, d[2] * 680 + 2)); ejes.add(e);
+}
+scene.add(ejes);
+
+function etiqueta(texto, clase = 'cota-label') {
+  const div = document.createElement('div');
+  div.className = clase; div.textContent = texto;
+  return new CSS2DObject(div);
+}
+
+// ---------------------------------------------------------------------------
+// Modelos y cotas por configuración
+// ---------------------------------------------------------------------------
+const modelos = {}, cotas = {}, envs = {}, cajasEnv = {};
+const matCota = new THREE.LineBasicMaterial({ color: 0x0b5cad, depthTest: false, transparent: true });
+const matCotaDet = new THREE.LineBasicMaterial({ color: 0xa1420b, depthTest: false, transparent: true });
+const matFlecha = new THREE.MeshBasicMaterial({ color: 0x0b5cad, depthTest: false, transparent: true });
+const matFlechaDet = new THREE.MeshBasicMaterial({ color: 0xa1420b, depthTest: false, transparent: true });
+
+function cota(grupo, a, b, dir, off, texto, detalle = false) {
+  const mat = detalle ? matCotaDet : matCota, mf = detalle ? matFlechaDet : matFlecha;
+  const d = new THREE.Vector3(...dir).normalize();
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
+  const A2 = A.clone().addScaledVector(d, off), B2 = B.clone().addScaledVector(d, off);
+  const ext = 40 * Math.sign(off || 1);
+  const pts = [A2, B2];
+  if (off !== 0) pts.push(A, A2.clone().addScaledVector(d, ext), B, B2.clone().addScaledVector(d, ext));
+  const T = (v) => V(v.x, v.y, v.z);
+  const geo = new THREE.BufferGeometry().setFromPoints(pts.map(T));
+  const ls = new THREE.LineSegments(geo, mat); ls.renderOrder = 10;
+  grupo.add(ls);
+  const u = T(B2).sub(T(A2)).normalize();
+  for (const [p, s] of [[A2, -1], [B2, 1]]) {
+    const c = new THREE.Mesh(new THREE.ConeGeometry(16, 70, 12), mf);
+    c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), u.clone().multiplyScalar(s));
+    c.position.copy(T(p)).addScaledVector(u, -s * 35); c.renderOrder = 11;
+    grupo.add(c);
+  }
+  const lab = etiqueta(texto, detalle ? 'cota-label detalle' : 'cota-label');
+  lab.position.copy(T(A2.clone().add(B2).multiplyScalar(0.5)));
+  grupo.add(lab);
+}
+
+function crearConfig(id) {
+  const m = construirModelo(id);
+  m.visible = false; scene.add(m); modelos[id] = m;
+  const e = envolvente(m); envs[id] = e;
+  const [L, W, H] = CONFIGS[id].dims;
+  const gp = new THREE.Group(), gd = new THREE.Group();
+  const { min: lo, max: hi } = e;
+  // principales: largo, ancho, alto
+  cota(gp, [lo.x, hi.y, hi.z], [hi.x, hi.y, hi.z], [0, 1, 0], 220, `Largo ${fmt(L)} mm`);
+  cota(gp, [hi.x, lo.y, hi.z], [hi.x, hi.y, hi.z], [1, 0, 0], 220, `Ancho ${fmt(W)} mm`);
+  cota(gp, [hi.x, lo.y, 0], [hi.x, lo.y, hi.z], [1, -1, 0], 200, `Alto ${fmt(H)} mm`);
+  // detalle
+  cota(gd, [-500, -P.patin.y, 0], [500, -P.patin.y, 0], [0, -1, 0], 160, 'Patín 1.000', true);
+  cota(gd, [-500, -P.patin.y, 0], [-500, P.patin.y, 0], [-1, 0, 0], 160, 'Vía tren 640', true);
+  cota(gd, [-420, -300, 0], [-420, -300, 400], [-1, 0, 0], 220, 'Libre al suelo 400', true);
+  cota(gd, [-420, -300, 720], [420, -300, 720], [0, 0, 1], 160, 'Fuselaje 840', true);
+  cota(gd, [-420, -300, 720], [-420, 300, 720], [0, 0, 1], 160, 'Fuselaje 600', true);
+  if (id !== 'C') {
+    const [m1, m4] = [P.rotores[0], P.rotores[3]];
+    cota(gd, [m4[0], m4[1], 800], [m1[0], m1[1], 800], [0, 0, 1], 120, 'Ejes M1–M4 2.145', true);
+    cota(gd, [0, -860, 800], [0, 860, 800], [0, 0, 1], 260, 'Ejes M2–M5 1.720', true);
+    cota(gd, [946.5, -504, 790], [-946.5, -504, 790], [0, 0, 1], 380, 'Ejes M6–M4 1.893', true);
+  }
+  if (id === 'A') {
+    const [x, y] = P.rotores[5];
+    cota(gd, [x - P.helice / 2, y, 790], [x + P.helice / 2, y, 790], [0, -1, 0], 0, 'Ø965 (38")', true);
+  }
+  if (id === 'C') {
+    cota(gd, [530, -215, 857], [530, 215, 857], [0, 0, 1], 120, 'Ejes brazos 430', true);
+  }
+  gp.visible = gd.visible = false;
+  scene.add(gp, gd);
+  cotas[id] = { gp, gd };
+  // caja envolvente nominal (centrada en el modelo en planta, apoyada en el suelo)
+  const cx = (lo.x + hi.x) / 2, cy = (lo.y + hi.y) / 2;
+  const caja = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(L, H, W)),
+    new THREE.LineDashedMaterial({ color: 0x2e9e5b, dashSize: 60, gapSize: 40, depthTest: false, transparent: true, opacity: 0.8 }));
+  caja.computeLineDistances(); caja.position.copy(V(cx, cy, H / 2)); caja.visible = false; caja.renderOrder = 9;
+  scene.add(caja); cajasEnv[id] = caja;
+}
+Object.keys(CONFIGS).forEach(crearConfig);
+
+// ---------------------------------------------------------------------------
+// Estado y UI
+// ---------------------------------------------------------------------------
+const estado = { cfg: 'A', modo: 'inspeccionar', girar: false };
+const chk = (id) => $(id).checked;
+
+function aplicarVisibilidad() {
+  for (const id in modelos) {
+    const act = id === estado.cfg;
+    modelos[id].visible = act;
+    cotas[id].gp.visible = act && chk('#v-cotas');
+    cotas[id].gd.visible = act && chk('#v-detalle');
+    cajasEnv[id].visible = act && chk('#v-env');
+  }
+  rejilla.visible = chk('#v-rejilla');
+  ejes.visible = chk('#v-ejes');
+  modelos[estado.cfg].traverse((o) => { if (o.userData.esDisco) o.visible = chk('#v-disco'); });
+  MATERIALES.deposito.opacity = chk('#v-transp') ? 0.35 : 0.85;
+  MATERIALES.carcasa.transparent = chk('#v-transp');
+  MATERIALES.carcasa.opacity = chk('#v-transp') ? 0.35 : 1;
+  MATERIALES.carcasa.depthWrite = !chk('#v-transp');
+  // las etiquetas CSS2D siguen la visibilidad del padre
+  scene.traverse((o) => { if (o.isCSS2DObject) { let v = true, p = o; while (p) { v = v && p.visible; p = p.parent; } o.element.style.display = v ? '' : 'none'; } });
+}
+
+function pintarFicha() {
+  const id = estado.cfg, c = CONFIGS[id], e = envs[id];
+  const fila = (n, nom, mod) => {
+    const d = mod - nom, ok = Math.abs(d) <= 5;
+    return `<tr><td>${n}</td><td>${fmt(nom)}</td><td>${fmt(mod, 1)}</td><td class="${ok ? 'ok' : 'ko'}">${ok ? '✓' : '⚠'} ${d >= 0 ? '+' : ''}${fmt(d, 1)}</td></tr>`;
+  };
+  $('#ficha').innerHTML = `<table><thead><tr><th></th><th>Proyecto</th><th>Modelo 3D</th><th>Δ</th></tr></thead><tbody>
+    ${fila('Largo', c.dims[0], e.L)}${fila('Ancho', c.dims[1], e.W)}${fila('Alto', c.dims[2], e.H)}</tbody></table>
+    <p class="nota">Medidas en mm. Tolerancia de comprobación ±5 mm.</p>`;
+  $('#titulo-cfg').textContent = `Config ${id} · ${c.nombre}`;
+  document.querySelectorAll('[data-cfg]').forEach((b) => b.classList.toggle('activo', b.dataset.cfg === id));
+}
+
+function setConfig(id) {
+  if (!CONFIGS[id]) return;
+  estado.cfg = id;
+  limpiarSeleccion(); borrarMedidas();
+  aplicarVisibilidad(); pintarFicha(); actualizarSeccionRango();
+  history.replaceState(null, '', `#config=${id}`);
+  $('#archivos').innerHTML = `Archivos config ${id}: <a href="modelo/T30_custom_config_${id}.glb" download>GLB</a> · <a href="modelo/T30_custom_config_${id}.stl" download>STL</a> · <a href="planos/T30_custom_config_${id}.dxf" download>DXF 2D</a>`;
+}
+
+document.querySelectorAll('[data-cfg]').forEach((b) => b.addEventListener('click', () => setConfig(b.dataset.cfg)));
+document.querySelectorAll('.vis input').forEach((i) => i.addEventListener('change', aplicarVisibilidad));
+$('#v-girar').addEventListener('change', (e) => { estado.girar = e.target.checked; });
+
+// ---------------------------------------------------------------------------
+// Cámaras y vistas
+// ---------------------------------------------------------------------------
+function tamano() {
+  const w = vp.clientWidth, h = vp.clientHeight;
+  renderer.setSize(w, h); labels.setSize(w, h);
+  persp.aspect = w / h; persp.updateProjectionMatrix();
+  const hh = 2000;
+  Object.assign(orto, { left: -hh * w / h, right: hh * w / h, top: hh, bottom: -hh });
+  orto.updateProjectionMatrix();
+}
+window.addEventListener('resize', tamano);
+
+function usarCamara(tipo) {
+  const nueva = tipo === 'orto' ? orto : persp;
+  if (nueva === camera) return;
+  const dist = camera.position.distanceTo(controls.target);
+  nueva.position.copy(camera.position); nueva.quaternion.copy(camera.quaternion);
+  if (nueva === orto) orto.zoom = 2000 / (dist * Math.tan(THREE.MathUtils.degToRad(persp.fov / 2)));
+  else {
+    const d = 2000 / (orto.zoom * Math.tan(THREE.MathUtils.degToRad(persp.fov / 2)));
+    const dirv = camera.position.clone().sub(controls.target).normalize();
+    nueva.position.copy(controls.target).addScaledVector(dirv, d);
+  }
+  nueva.updateProjectionMatrix();
+  camera = nueva; controls.object = nueva; controls.update();
+  document.querySelectorAll('[data-cam]').forEach((b) => b.classList.toggle('activo', b.dataset.cam === tipo));
+}
+document.querySelectorAll('[data-cam]').forEach((b) => b.addEventListener('click', () => usarCamara(b.dataset.cam)));
+
+const VISTAS = {
+  iso: [1, -1.25, 0.75], alzado: [0, -1, 0.0001], perfil: [1, 0, 0.0001], planta: [0, -0.0001, 1], trasera: [-1, 0.9, 0.6],
+};
+function vista(nombre) {
+  const e = envs[estado.cfg];
+  const r = Math.max(e.L, e.W, e.H * 2) * 0.62;
+  const centro = V(0, 0, e.H / 2);
+  const d = V(...VISTAS[nombre]).normalize();
+  const dist = r / Math.tan(THREE.MathUtils.degToRad(persp.fov / 2)) * 1.15;
+  controls.target.copy(centro);
+  camera.position.copy(centro).addScaledVector(d, dist);
+  if (camera === orto) { orto.zoom = 2000 / (r * 1.15); orto.updateProjectionMatrix(); }
+  if (nombre !== 'iso' && nombre !== 'trasera' && camera !== orto) usarCamara('orto');
+  controls.update();
+}
+document.querySelectorAll('[data-vista]').forEach((b) => b.addEventListener('click', () => vista(b.dataset.vista)));
+
+// ---------------------------------------------------------------------------
+// Selección, medición y lectura de coordenadas
+// ---------------------------------------------------------------------------
+const ray = new THREE.Raycaster();
+const ptr = new THREE.Vector2();
+const matSel = new THREE.MeshStandardMaterial({ color: 0xffb020, emissive: 0x7a4a00, roughness: 0.4 });
+let seleccion = null;
+
+function pick(ev) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ptr.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  const hits = ray.intersectObject(modelos[estado.cfg], true).filter((h) => h.object.visible && h.object.isMesh && !(h.object.userData.esDisco && !chk('#v-disco')));
+  if (!chk('#s-activa')) return hits[0];
+  return hits.find((h) => seccionPlano.distanceToPoint(h.point) >= 0);
+}
+
+function limpiarSeleccion() {
+  if (seleccion) { seleccion.material = seleccion.userData.matOrig; seleccion = null; }
+  $('#pieza').innerHTML = '<p class="nota">Haz clic en una pieza para ver su nombre y medidas.</p>';
+}
+function seleccionar(m) {
+  limpiarSeleccion();
+  if (!m || m.userData.esDisco) {
+    if (m) mostrarPieza(m);
+    return;
+  }
+  seleccion = m; m.userData.matOrig = m.material; m.material = matSel;
+  mostrarPieza(m);
+}
+function mostrarPieza(m) {
+  const b = new THREE.Box3().setFromObject(m, true);
+  const s = b.getSize(new THREE.Vector3()), c = fromThree(b.getCenter(new THREE.Vector3()));
+  $('#pieza').innerHTML = `<h4>${m.userData.nombre}</h4><p class="grupo">${m.userData.grupo}</p>
+    ${m.userData.info ? `<p>${m.userData.info}</p>` : ''}
+    <table><tr><td>Caja X×Y×Z</td><td>${fmt(s.x)} × ${fmt(s.z)} × ${fmt(s.y)} mm</td></tr>
+    <tr><td>Centro</td><td>${fmt(c.x)}, ${fmt(c.y)}, ${fmt(c.z)}</td></tr></table>`;
+}
+
+const medidas = new THREE.Group(); scene.add(medidas);
+const matMed = new THREE.LineDashedMaterial({ color: 0xd61f69, dashSize: 30, gapSize: 15, depthTest: false, transparent: true });
+const matPunto = new THREE.MeshBasicMaterial({ color: 0xd61f69, depthTest: false, transparent: true });
+let puntoA = null; const lista = [];
+
+function puntoMarcador(p) {
+  const s = new THREE.Mesh(new THREE.SphereGeometry(14, 16, 12), matPunto); s.position.copy(p); s.renderOrder = 12;
+  medidas.add(s); return s;
+}
+function ajustarVertice(h) {
+  if (!chk('#m-snap') || !h.face) return h.point.clone();
+  const pos = h.object.geometry.attributes.position; let best = null, bd = Infinity;
+  for (const i of [h.face.a, h.face.b, h.face.c]) {
+    const v = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(h.object.matrixWorld);
+    const d = v.distanceTo(h.point); if (d < bd) { bd = d; best = v; }
+  }
+  return best;
+}
+function medir(h) {
+  const p = ajustarVertice(h);
+  if (!puntoA) { puntoA = { p, m: puntoMarcador(p) }; $('#m-estado').textContent = 'Marca el segundo punto…'; return; }
+  const a = puntoA.p, b = p; puntoMarcador(b);
+  const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), matMed); l.computeLineDistances(); l.renderOrder = 12;
+  medidas.add(l);
+  const A = fromThree(a), B = fromThree(b), d = a.distanceTo(b);
+  const lab = etiqueta(`${fmt(d, 1)} mm`, 'cota-label medida'); lab.position.copy(a).add(b).multiplyScalar(0.5); medidas.add(lab);
+  lista.push({ d, dx: B.x - A.x, dy: B.y - A.y, dz: B.z - A.z });
+  puntoA = null; $('#m-estado').textContent = 'Marca el primer punto.';
+  pintarMedidas();
+}
+function pintarMedidas() {
+  $('#m-lista').innerHTML = lista.map((m, i) => `<li><b>#${i + 1} ${fmt(m.d, 1)} mm</b><span>ΔX ${fmt(m.dx, 1)} · ΔY ${fmt(m.dy, 1)} · ΔZ ${fmt(m.dz, 1)}</span></li>`).join('') || '<li class="nota">Sin medidas.</li>';
+}
+function borrarMedidas() {
+  medidas.children.slice().forEach((o) => { medidas.remove(o); if (o.isCSS2DObject) o.element.remove(); });
+  lista.length = 0; puntoA = null; pintarMedidas();
+  $('#m-estado').textContent = estado.modo === 'medir' ? 'Marca el primer punto.' : '';
+}
+$('#m-borrar').addEventListener('click', borrarMedidas);
+
+function setModo(m) {
+  estado.modo = m; puntoA = null;
+  document.querySelectorAll('[data-modo]').forEach((b) => b.classList.toggle('activo', b.dataset.modo === m));
+  vp.classList.toggle('midiendo', m === 'medir');
+  $('#m-estado').textContent = m === 'medir' ? 'Marca el primer punto.' : '';
+}
+document.querySelectorAll('[data-modo]').forEach((b) => b.addEventListener('click', () => setModo(b.dataset.modo)));
+
+let down = null;
+renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+  const h = pick(e);
+  if (estado.modo === 'medir') { if (h) medir(h); }
+  else seleccionar(h ? h.object : null);
+});
+renderer.domElement.addEventListener('pointermove', (e) => {
+  const h = pick(e);
+  if (h) {
+    const c = fromThree(estado.modo === 'medir' ? ajustarVertice(h) : h.point);
+    $('#coords').textContent = `${h.object.userData.nombre} · X ${fmt(c.x)}  Y ${fmt(c.y)}  Z ${fmt(c.z)} mm`;
+  } else $('#coords').textContent = 'Arrastra para girar · botón derecho para desplazar · rueda para zoom';
+});
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { if (puntoA) { medidas.remove(puntoA.m); puntoA = null; $('#m-estado').textContent = 'Marca el primer punto.'; } else limpiarSeleccion(); }
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'm' || e.key === 'M') setModo(estado.modo === 'medir' ? 'inspeccionar' : 'medir');
+  if (['1', '2', '3'].includes(e.key)) setConfig('ABC'[+e.key - 1]);
+});
+
+// ---------------------------------------------------------------------------
+// Sección
+// ---------------------------------------------------------------------------
+const seccionPlano = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
+const NORMALES = { x: new THREE.Vector3(-1, 0, 0), y: new THREE.Vector3(0, 0, 1), z: new THREE.Vector3(0, -1, 0) };
+function actualizarSeccionRango() {
+  const e = envs[estado.cfg], eje = $('#s-eje').value, s = $('#s-pos');
+  const [lo, hi] = [e.min[eje], e.max[eje]];
+  s.min = Math.floor(lo); s.max = Math.ceil(hi);
+  if (+s.value < lo || +s.value > hi) s.value = eje === 'z' ? Math.round(e.H / 2) : 0;
+  aplicarSeccion();
+}
+function aplicarSeccion() {
+  const on = chk('#s-activa'), eje = $('#s-eje').value, v = +$('#s-pos').value;
+  seccionPlano.normal.copy(NORMALES[eje]); seccionPlano.constant = v;
+  const planes = on ? [seccionPlano] : [];
+  [...Object.values(MATERIALES), matSel].forEach((m) => { m.clippingPlanes = planes; m.clipShadows = true; m.needsUpdate = true; });
+  $('#s-valor').textContent = `${eje.toUpperCase()} ≤ ${fmt(v)} mm`;
+}
+$('#s-activa').addEventListener('change', aplicarSeccion);
+$('#s-eje').addEventListener('change', actualizarSeccionRango);
+$('#s-pos').addEventListener('input', aplicarSeccion);
+
+// ---------------------------------------------------------------------------
+// Exportación
+// ---------------------------------------------------------------------------
+function descargar(blob, nombre) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function copiaSolida(id) {
+  const c = construirModelo(id);
+  const fuera = []; c.traverse((o) => { if (o.userData.esDisco) fuera.push(o); });
+  fuera.forEach((o) => o.parent.remove(o));
+  return c;
+}
+export function exportarGLB(id) {
+  const raiz = new THREE.Group(); raiz.name = `T30_custom_${id}`;
+  const m = copiaSolida(id); m.scale.setScalar(0.001); raiz.add(m); // glTF en metros
+  return new Promise((ok, ko) => new GLTFExporter().parse(raiz, (r) => ok(new Blob([r], { type: 'model/gltf-binary' })), ko, { binary: true }));
+}
+export function exportarSTL(id) {
+  const m = copiaSolida(id); m.rotation.x = Math.PI / 2; m.updateMatrixWorld(true); // Z arriba, mm
+  const dv = new STLExporter().parse(m, { binary: true });
+  return new Blob([dv], { type: 'model/stl' });
+}
+$('#e-glb').addEventListener('click', async () => descargar(await exportarGLB(estado.cfg), `T30_custom_config_${estado.cfg}.glb`));
+$('#e-stl').addEventListener('click', () => descargar(exportarSTL(estado.cfg), `T30_custom_config_${estado.cfg}.stl`));
+$('#e-png').addEventListener('click', () => { renderer.render(scene, camera); renderer.domElement.toBlob((b) => descargar(b, `T30_custom_config_${estado.cfg}.png`)); });
+window.T30 = { exportarGLB, exportarSTL, setConfig, vista, envs };
+
+$('#panel-toggle').addEventListener('click', () => { document.body.classList.toggle('panel-oculto'); setTimeout(tamano, 220); });
+
+// ---------------------------------------------------------------------------
+// Bucle
+// ---------------------------------------------------------------------------
+const reloj = new THREE.Timer();
+function animar() {
+  reloj.update(); const dt = reloj.getDelta();
+  if (estado.girar && estado.cfg === 'A') {
+    modelos.A.traverse((o) => { if (o.userData.giro) o.rotation.y += o.userData.giro * dt * 6; });
+  }
+  controls.update();
+  renderer.render(scene, camera);
+  labels.render(scene, camera);
+  requestAnimationFrame(animar);
+}
+
+if (window.innerWidth < 760) document.body.classList.add('panel-oculto');
+tamano();
+const ini = (location.hash.match(/config=([ABC])/) || [])[1] || 'A';
+setConfig(ini);
+pintarMedidas();
+vista('iso');
+animar();
+document.body.classList.add('listo');

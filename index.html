@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visor 3D · Hexacóptero agrícola T30 custom</title>
+<meta name="claude:search" content="Visor 3D interactivo de un dron agrícola hexacóptero en tres configuraciones: brazos y palas desplegados, palas plegadas y transporte. Se puede girar el modelo, ver cotas, medir entre puntos, cortar por secciones e inspeccionar piezas. Panel lateral claro con el modelo sobre una rejilla milimetrada, similar a un visor CAD web.">
+<link rel="stylesheet" href="css/visor.css">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/three.module.js",
+  "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+</head>
+<body>
+<header>
+  <button id="panel-toggle" title="Mostrar u ocultar panel">☰</button>
+  <div>
+    <h1>Hexacóptero agrícola · base Agras T30 (custom)</h1>
+    <p id="titulo-cfg">Cargando…</p>
+  </div>
+  <span class="rev">Rev. A · 15-12-2026</span>
+</header>
+
+<aside id="panel">
+  <section>
+    <h3>Configuración</h3>
+    <div class="botones col">
+      <button data-cfg="A"><b>A</b> Brazos y palas desplegados<small>2.858 × 2.685 × 790 mm</small></button>
+      <button data-cfg="B"><b>B</b> Brazos desplegados, palas plegadas<small>2.030 × 1.866 × 790 mm</small></button>
+      <button data-cfg="C"><b>C</b> Brazos plegados (transporte)<small>1.170 × 670 × 857 mm</small></button>
+    </div>
+    <div id="ficha"></div>
+  </section>
+
+  <section>
+    <h3>Vistas</h3>
+    <div class="botones">
+      <button data-vista="iso">Isométrica</button>
+      <button data-vista="alzado">Alzado</button>
+      <button data-vista="perfil">Perfil</button>
+      <button data-vista="planta">Planta</button>
+      <button data-vista="trasera">Trasera</button>
+    </div>
+    <div class="botones seg">
+      <button data-cam="persp" class="activo">Perspectiva</button>
+      <button data-cam="orto">Ortográfica</button>
+    </div>
+  </section>
+
+  <section class="vis">
+    <h3>Mostrar</h3>
+    <label><input type="checkbox" id="v-cotas" checked> Cotas generales</label>
+    <label><input type="checkbox" id="v-detalle"> Cotas de detalle</label>
+    <label><input type="checkbox" id="v-env"> Caja envolvente</label>
+    <label><input type="checkbox" id="v-disco" checked> Barrido de hélices</label>
+    <label><input type="checkbox" id="v-transp"> Fuselaje transparente</label>
+    <label><input type="checkbox" id="v-rejilla" checked> Rejilla (100 mm / 1 m)</label>
+    <label><input type="checkbox" id="v-ejes"> Ejes X Y Z</label>
+    <label class="sin-vis"><input type="checkbox" id="v-girar"> Girar hélices (config A)</label>
+  </section>
+
+  <section>
+    <h3>Herramientas</h3>
+    <div class="botones seg">
+      <button data-modo="inspeccionar" class="activo">Inspeccionar</button>
+      <button data-modo="medir">Medir (M)</button>
+    </div>
+    <label><input type="checkbox" id="m-snap" checked> Ajustar a vértice</label>
+    <p id="m-estado" class="nota"></p>
+    <ul id="m-lista"></ul>
+    <button id="m-borrar" class="secundario">Borrar medidas</button>
+  </section>
+
+  <section>
+    <h3>Sección</h3>
+    <label><input type="checkbox" id="s-activa"> Cortar el modelo</label>
+    <div class="fila">
+      <select id="s-eje"><option value="x">Eje X</option><option value="y">Eje Y</option><option value="z">Eje Z</option></select>
+      <span id="s-valor"></span>
+    </div>
+    <input type="range" id="s-pos" min="-1500" max="1500" value="0" step="5">
+  </section>
+
+  <section>
+    <h3>Pieza seleccionada</h3>
+    <div id="pieza"></div>
+  </section>
+
+  <section>
+    <h3>Descargas</h3>
+    <div class="botones">
+      <button id="e-glb">Modelo .GLB</button>
+      <button id="e-stl">Modelo .STL</button>
+      <button id="e-png">Captura .PNG</button>
+    </div>
+    <p class="nota">Exporta la configuración activa. GLB en metros (Y arriba), STL en milímetros (Z arriba, para FreeCAD).</p>
+    <p id="archivos"></p>
+    <p><a href="planos/T30_custom_plano_2D_A3.pdf" target="_blank">Planos 2D completos (PDF A3, 3 hojas)</a></p>
+  </section>
+
+  <p class="nota pie">Geometría esquemática de diseño. Envolventes según medidas del proyecto; rotores con hélice Ø965 (38") y distancia máxima entre ejes de 2.145 mm.</p>
+</aside>
+
+<main id="viewport">
+  <div id="coords">Arrastra para girar · botón derecho para desplazar · rueda para zoom</div>
+  <div id="ayuda">Teclas: 1 2 3 configuración · M medir · Esc cancelar</div>
+</main>
+
+<noscript>Este visor necesita JavaScript y WebGL.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

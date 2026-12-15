@@ -21,10 +21,10 @@ El visor compara en vivo estas medidas con la envolvente real del modelo 3D, con
 El visor tiene un selector de 4 modelos, cada uno con sus configuraciones A, B y C:
 
 1. **T50 original (manual DJI)**: modelado en Blender a partir del manual de usuario v1.0 (p. 11 despiece, p. 39 cotas). Archivos en `modelo/serie/` (GLB en metros, Y arriba, y el script `build_t50.py`); renders en `docs/serie/`. Envolventes iguales a las oficiales: A 2800 × 3085 × 820, B 1590 × 1900 × 820, C 1115 × 750 × 900 mm.
-2. **T50 con modificaciones**: sin tren y con soportes portatepes. La versión de Blender está en curso; mientras tanto el visor muestra el borrador procedural anterior.
+2. **T50 con modificaciones**: el T50 de serie sin tren y con soportes portatepes verticales (tubo Ø30, patín 800, vía 600, dentro de la barriga 857 × 670), bandeja 530 × 530 y tepe 500 × 500 × 80. Holgura mínima 19 mm entre el tepe y las bombas. Archivos en `modelo/mod/` y renders en `docs/mod/`.
 3. y 4. Pendientes.
 
-Enlace directo a un modelo: `index.html#modelo=serie&config=A` (`serie` o `custom`).
+Enlace directo a un modelo: `index.html#modelo=serie&config=A` (`serie` o `mod`).
 
 ## Customización: soportes portatepes (sustituyen al tren)
 

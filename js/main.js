@@ -137,10 +137,17 @@ const R_SERIE = { M1: [712.5, -855], M2: [712.5, 855], M3: [-712.5, 822.5], M4: 
 const MODELOS = {
   serie: {
     nombre: 'T50 original (manual DJI)', corto: 'T50 original', tipo: 'glb',
-    ruta: (c) => globalThis.T50_GLB?.[c] || `modelo/serie/T50_serie_config_${c}.glb`,
+    ruta: (c) => globalThis.T50_GLB?.serie?.[c] || `modelo/serie/T50_serie_config_${c}.glb`,
     dims: { A: [2800, 3085, 820], B: [1590, 1900, 820], C: [1115, 750, 900] },
     nota: 'Agras T50 de serie modelado en Blender a partir del manual de usuario v1.0 (p. 11 despiece, p. 39 cotas). Envolventes = ficha oficial DJI. Detalles finos (mangueras, cables, facetas del morro) simplificados; ángulo exacto de las bisagras del plegado C estimado.',
-    cotasDetalle: cotasSerie,
+    cotasDetalle: (g, id) => cotasSerie(g, id, true),
+  },
+  mod: {
+    nombre: 'T50 con modificaciones (portatepes)', corto: 'T50 modificado', tipo: 'glb',
+    ruta: (c) => globalThis.T50_GLB?.mod?.[c] || `modelo/mod/T50_mod_config_${c}.glb`,
+    dims: { A: [2800, 3085, 820], B: [1590, 1900, 820], C: [1115, 750, 900] },
+    nota: 'T50 de serie sin tren de aterrizaje y con soportes portatepes verticales (90°) de tubo de aluminio Ø30: patín 800, vía 600, dentro de la huella de la barriga 857 × 670. Bandeja perforada 530 × 530 y tepe de sedum 500 × 500 × 80. Holgura mínima: 19 mm entre el tepe (z 120) y las bombas (z 139). Radar trasero reubicado bajo la batería.',
+    cotasDetalle: cotasMod,
   },
   custom: {
     nombre: 'T50 portatepes (borrador anterior)', corto: 'Portatepes (borrador)', tipo: 'proc',
@@ -153,6 +160,7 @@ const MODELOS = {
 };
 const clave = (m, c) => `${m}:${c}`;
 const loader = new GLTFLoader();
+let cargandoMod = false;
 
 function cotasCustom(gd, id) {
   const B = P.barriga, S = P.soporte, T = P.tepe, zt = P.bandeja.z + P.bandeja.e + T.e;
@@ -184,7 +192,7 @@ function cotasCustom(gd, id) {
 }
 
 // Cotas del T50 de serie (medidas del manual, p. 39, y del modelo de Blender)
-function cotasSerie(gd, id) {
+function cotasSerie(gd, id, tren = true) {
   const { M1, M2, M3, M4 } = R_SERIE;
   if (id !== 'C') {
     cota(gd, [M1[0], M1[1], 880], [M2[0], M2[1], 880], [1, 0, 0], 0, `L1 ejes delanteros ${fmt(M2[1] - M1[1])}`, true);
@@ -205,14 +213,34 @@ function cotasSerie(gd, id) {
   cota(gd, [-439, 245, 785], [495, 245, 785], [0, 1, 0], 160, 'Fuselaje 934', true);
   cota(gd, [495, -245, 785], [495, 245, 785], [1, 0, 0], 160, 'Fuselaje 490', true);
   cota(gd, [-125, -205, 230], [268, -205, 230], [0, -1, 0], 0, 'Depósito 393', true);
-  cota(gd, [-435, -290, 0], [375, -290, 0], [0, -1, 0], 260, 'Tren largo 810', true);
-  cota(gd, [375, -290, 0], [375, 290, 0], [1, 0, 0], 200, 'Vía tren 580 (ejes)', true);
-  cota(gd, [-603 / 2 - 26, 0, 0], [-603 / 2 - 26, 0, 230], [0, 0, 0], 0, 'Fondo depósito 230', true);
-  cota(gd, [100, 0, 0], [100, 0, 139], [0, 0, 0], 0, 'Bombas 139', true);
+  if (tren) {
+    cota(gd, [-435, -290, 0], [375, -290, 0], [0, -1, 0], 260, 'Tren largo 810', true);
+    cota(gd, [375, -290, 0], [375, 290, 0], [1, 0, 0], 200, 'Vía tren 580 (ejes)', true);
+    cota(gd, [-603 / 2 - 26, 0, 0], [-603 / 2 - 26, 0, 230], [0, 0, 0], 0, 'Fondo depósito 230', true);
+    cota(gd, [100, 0, 0], [100, 0, 139], [0, 0, 0], 0, 'Bombas 139', true);
+  }
   if (id === 'C') {
     cota(gd, [-481, -298.5, 960], [-481, 298.5, 960], [0, 0, 1], 0, 'Cabezas 597', true);
     cota(gd, [-481, -298.5, 960], [481, -298.5, 960], [0, 0, 1], 0, 'Cabezas 962', true);
   }
+}
+
+// Cotas del T50 modificado: las del T50 sin tren + soportes portatepes
+function cotasMod(gd, id) {
+  cotasSerie(gd, id, false);
+  cota(gd, [-428.5, -335, 455], [428.5, -335, 455], [0, -1, 0], 120, 'Barriga 857', true);
+  cota(gd, [-428.5, -335, 455], [-428.5, 335, 455], [-1, 0, 0], 120, 'Barriga 670', true);
+  cota(gd, [-400, -300, 0], [400, -300, 0], [0, -1, 0], 140, 'Patín 800', true);
+  cota(gd, [-400, -300, 0], [-400, 300, 0], [-1, 0, 0], 140, 'Vía 600 (ejes)', true);
+  cota(gd, [-220, -300, 0], [340, -300, 0], [0, -1, 0], 60, 'Patas 560', true);
+  cota(gd, [340, -300, 15], [340, -300, 366], [1, 0, 0], 120, 'Pata del. 351 · 90°', true);
+  cota(gd, [-220, -300, 15], [-220, -300, 425], [-1, 0, 0], 120, 'Pata tras. 410 · 90°', true);
+  cota(gd, [-265, 265, 40], [265, 265, 40], [0, 1, 0], 120, 'Bandeja 530', true);
+  cota(gd, [-250, -250, 120], [250, -250, 120], [0, 0, 1], 20, 'Tepe 500', true);
+  cota(gd, [250, -250, 120], [250, 250, 120], [0, 0, 1], 20, 'Tepe 500', true);
+  cota(gd, [0, 0, 0], [0, 0, 120], [0, 0, 0], 0, 'Alto tepe 120', true);
+  cota(gd, [100, 40, 120], [100, 40, 139], [0, 0, 0], 0, 'Holgura bombas 19', true);
+  cota(gd, [-60, 40, 120], [-60, 40, 230], [0, 0, 0], 0, 'Holgura depósito 110', true);
 }
 
 // nombre de grupo a partir del nombre de la pieza del GLB
@@ -221,6 +249,8 @@ function grupoDe(n) {
   if (/hélice|pala|punta/.test(t)) return 'Hélices';
   if (/motor|góndola|esc|rótulo/.test(t)) return 'Motores';
   if (/brazo|bisagra|abrazadera/.test(t)) return 'Brazos';
+  if (/tepe|sedum/.test(t)) return 'Carga (tepe de sedum)';
+  if (estado.mod === 'mod' || cargandoMod) { if (/pata|patín|travesaño|racor|brida|tapón|bandeja|tornillo brida/.test(t)) return 'Soportes portatepes'; }
   if (/tren|pata|patín|taco|travesaño/.test(t)) return 'Tren de aterrizaje';
   if (/depósito|tanque|tapa|bomba/.test(t)) return 'Depósito';
   if (/aspersor|lanza|manguera|boquilla/.test(t)) return 'Aspersión';
@@ -236,12 +266,14 @@ async function crearConfig(mod, id) {
   let m;
   if (def.tipo === 'glb') {
     m = await cargarGLB(def.ruta(id));
+    cargandoMod = mod === 'mod';
     m.scale.setScalar(1000); // GLB en metros, visor en mm
     m.traverse((o) => {
       if (!o.isMesh) return;
       o.castShadow = o.receiveShadow = true;
       o.userData.nombre = o.name || o.parent?.name || 'Pieza';
       o.userData.grupo = grupoDe(o.userData.nombre);
+      if (/tepe|sedum/i.test(o.userData.nombre)) o.userData.esCarga = true;
     });
   } else m = construirModelo(id);
   m.updateMatrixWorld(true);
@@ -305,7 +337,7 @@ function pintarFicha() {
     const d = mod - nom, ok = Math.abs(d) <= 5;
     return `<tr><td>${n}</td><td>${fmt(nom)}</td><td>${fmt(mod, 1)}</td><td class="${ok ? 'ok' : 'ko'}">${ok ? '✓' : '⚠'} ${d >= 0 ? '+' : ''}${fmt(d, 1)}</td></tr>`;
   };
-  $('#ficha').innerHTML = `<table><thead><tr><th></th><th>${estado.mod === 'serie' ? 'Oficial' : 'Proyecto'}</th><th>Modelo 3D</th><th>Δ</th></tr></thead><tbody>
+  $('#ficha').innerHTML = `<table><thead><tr><th></th><th>${MODELOS[estado.mod].tipo === 'glb' ? 'Oficial' : 'Proyecto'}</th><th>Modelo 3D</th><th>Δ</th></tr></thead><tbody>
     ${fila('Largo', dims[0], e.L)}${fila('Ancho', dims[1], e.W)}${fila('Alto', dims[2], e.H)}</tbody></table>
     <p class="nota">Medidas en mm. Tolerancia de comprobación ±5 mm.</p>`;
   $('#titulo-cfg').textContent = `${def.nombre} · Config ${id} · ${CFG_NOMBRES[id]}`;
@@ -315,7 +347,8 @@ function pintarFicha() {
     const d = def.dims[b.dataset.cfg]; b.querySelector('small').textContent = `${fmt(d[0])} × ${fmt(d[1])} × ${fmt(d[2])} mm`;
   });
   document.querySelectorAll('[data-mod]').forEach((b) => b.classList.toggle('activo', b.dataset.mod === estado.mod));
-  document.querySelectorAll('.solo-custom').forEach((el) => { el.style.display = estado.mod === 'custom' ? '' : 'none'; });
+  document.querySelectorAll('.solo-custom').forEach((el) => { el.style.display = estado.mod === 'mod' ? '' : 'none'; });
+  document.querySelectorAll('.solo-proc').forEach((el) => { el.style.display = MODELOS[estado.mod].tipo === 'proc' ? '' : 'none'; });
 }
 
 const cargas = {};
@@ -337,8 +370,8 @@ async function setConfig(id, mod = estado.mod) {
   limpiarSeleccion(); borrarMedidas();
   aplicarVisibilidad(); pintarFicha(); actualizarSeccionRango(); aplicarSeccion();
   history.replaceState(null, '', `#modelo=${mod}&config=${id}`);
-  $('#archivos').innerHTML = mod === 'serie'
-    ? `Archivo original config ${id}: <a href="${MODELOS.serie.ruta(id)}" download="T50_serie_config_${id}.glb">GLB</a> · <a href="docs/serie/T50_serie_config_${id}_isometrico.png" target="_blank">render Blender</a>`
+  $('#archivos').innerHTML = MODELOS[mod].tipo === 'glb'
+    ? `Archivo original config ${id}: <a href="${MODELOS[mod].ruta(id)}" download="T50_${mod}_config_${id}.glb">GLB</a> · <a href="docs/${mod}/T50_${mod}_config_${id}_isometrico.png" target="_blank">render Blender</a>`
     : `Archivos config ${id}: <a href="modelo/T50_custom_config_${id}.glb" download>GLB</a> · <a href="modelo/T50_custom_config_${id}.stl" download>STL</a>`;
   if (cambiaMod) vista('iso');
   // precarga del resto de configuraciones del modelo
@@ -504,7 +537,7 @@ window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
   if (e.key === 'm' || e.key === 'M') setModo(estado.modo === 'medir' ? 'inspeccionar' : 'medir');
   if (['1', '2', '3'].includes(e.key)) setConfig('ABC'[+e.key - 1]);
-  if (['q', 'w'].includes(e.key)) setConfig(estado.cfg, e.key === 'q' ? 'serie' : 'custom');
+  if (['q', 'w'].includes(e.key)) setConfig(estado.cfg, e.key === 'q' ? 'serie' : 'mod');
 });
 
 // ---------------------------------------------------------------------------

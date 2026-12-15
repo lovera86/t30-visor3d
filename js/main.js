@@ -137,7 +137,7 @@ const R_SERIE = { M1: [712.5, -855], M2: [712.5, 855], M3: [-712.5, 822.5], M4: 
 const MODELOS = {
   serie: {
     nombre: 'T50 original (manual DJI)', corto: 'T50 original', tipo: 'glb',
-    ruta: (c) => `modelo/serie/T50_serie_config_${c}.glb`,
+    ruta: (c) => globalThis.T50_GLB?.[c] || `modelo/serie/T50_serie_config_${c}.glb`,
     dims: { A: [2800, 3085, 820], B: [1590, 1900, 820], C: [1115, 750, 900] },
     nota: 'Agras T50 de serie modelado en Blender a partir del manual de usuario v1.0 (p. 11 despiece, p. 39 cotas). Envolventes = ficha oficial DJI. Detalles finos (mangueras, cables, facetas del morro) simplificados; ángulo exacto de las bisagras del plegado C estimado.',
     cotasDetalle: cotasSerie,
@@ -338,7 +338,7 @@ async function setConfig(id, mod = estado.mod) {
   aplicarVisibilidad(); pintarFicha(); actualizarSeccionRango(); aplicarSeccion();
   history.replaceState(null, '', `#modelo=${mod}&config=${id}`);
   $('#archivos').innerHTML = mod === 'serie'
-    ? `Archivo original config ${id}: <a href="modelo/serie/T50_serie_config_${id}.glb" download>GLB</a> · <a href="docs/serie/T50_serie_config_${id}_isometrico.png" target="_blank">render Blender</a>`
+    ? `Archivo original config ${id}: <a href="${MODELOS.serie.ruta(id)}" download="T50_serie_config_${id}.glb">GLB</a> · <a href="docs/serie/T50_serie_config_${id}_isometrico.png" target="_blank">render Blender</a>`
     : `Archivos config ${id}: <a href="modelo/T50_custom_config_${id}.glb" download>GLB</a> · <a href="modelo/T50_custom_config_${id}.stl" download>STL</a>`;
   if (cambiaMod) vista('iso');
   // precarga del resto de configuraciones del modelo

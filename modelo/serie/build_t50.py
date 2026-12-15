@@ -215,6 +215,11 @@ def tube_path(name, pts_mm, d_mm, mat, c, kind='BEZIER'):
 R_TIP = 687.5          # diámetro de giro 1375
 R_PIN = 55.0
 BLADE_L = R_TIP - R_PIN
+CHORD_S = 1.0          # escala de cuerda de las palas
+BAR_U, BAR_L = 82.5, 95.0      # semilongitud de las abrazaderas superior/inferior
+C_HEAD = (481.0, 298.5, 690, 742)   # plegado C: |x|, |y| de las cabezas, zc delanteras, zc traseras
+C_FOLD_V2 = False      # plegado C compacto (variante medidas del proyecto)
+TANK_DZ = 0.0         # desplazamiento vertical de la parte alta del depósito y la tapa
 
 def blade(name, c, spin=1, L=BLADE_L, chord_max=95):
     n, M = 24, 16
@@ -222,8 +227,8 @@ def blade(name, c, spin=1, L=BLADE_L, chord_max=95):
         pts = [(0, 46), (0.07, 56), (0.30, chord_max), (0.70, 72), (0.93, 46), (1.0, 22)]
         for (u0, c0), (u1, c1) in zip(pts, pts[1:]):
             if u <= u1:
-                return c0 + (c1 - c0) * (u - u0) / (u1 - u0)
-        return pts[-1][1]
+                return (c0 + (c1 - c0) * (u - u0) / (u1 - u0)) * CHORD_S
+        return pts[-1][1] * CHORD_S
     bm = bmesh.new(); rings = []
     for i in range(n):
         u = (i / (n - 1)) ** 0.9
@@ -329,15 +334,15 @@ def build_deposito():
         (330, octo(220, -60, 120, 40)),
         (470, octo(262, -110, 150, 50)),
         (560, octo(268, -118, 200, 70)),
-        (700, octo(270, -125, 205, 80)),
-        (770, octo(230, -110, 180, 70)),
+        (700 + TANK_DZ, octo(270, -125, 205, 80)),
+        (770 + TANK_DZ, octo(230, -110, 180, 70)),
     ], W, c, bev=18, segs=3, sub=1)
-    box('Lomo del tanque', (40, 0, 772), (280, 80, 26), 'Gris claro mate', c, bev=10, segs=3)
-    lathe('Boca roscada del tanque', 50, 110, [(0, 760), (58, 760), (58, 800), (0, 800)], 'Gris oscuro', c, segs=48)
-    lathe('Tapa de llenado', 50, 110, [(0, 798), (64, 798), (66, 804), (64, 814), (56, 820), (0, 820)], 'Gris oscuro', c, segs=48)
+    box('Lomo del tanque', (40, 0, 772 + TANK_DZ), (280, 80, 26), 'Gris claro mate', c, bev=10, segs=3)
+    lathe('Boca roscada del tanque', 50, 110, [(0, 760 + TANK_DZ), (58, 760 + TANK_DZ), (58, 800 + TANK_DZ), (0, 800 + TANK_DZ)], 'Gris oscuro', c, segs=48)
+    lathe('Tapa de llenado', 50, 110, [(0, 798 + TANK_DZ), (64, 798 + TANK_DZ), (66, 804 + TANK_DZ), (64, 814 + TANK_DZ), (56, 820 + TANK_DZ), (0, 820 + TANK_DZ)], 'Gris oscuro', c, segs=48)
     for k in range(4):
         a = k * math.pi / 2
-        box(f'Nervio de la tapa {k + 1}', (50 + 34 * math.cos(a), 110 + 34 * math.sin(a), 818), (36, 8, 3), "Gris claro mate", c, rot=Euler((0, 0, a)))
+        box(f'Nervio de la tapa {k + 1}', (50 + 34 * math.cos(a), 110 + 34 * math.sin(a), 818 + TANK_DZ), (36, 8, 3), "Gris claro mate", c, rot=Euler((0, 0, a)))
     # Bombas de suministro (impulsor) bajo el tanque
     box('Colector de bombas', (60, 0, 215), (120, 160, 30), 'Negro satinado', c, bev=6)
     for k, sy in enumerate((-1, 1)):
@@ -367,8 +372,8 @@ def head_layout(cfg, nm):
     ax, ay = AXES[nm]; zc = ZC[nm]
     if cfg == 'C':   # plegado: brazos delanteros hacia atrás y traseros hacia delante, cabezas elevadas
         sx = 1 if ax > 0 else -1; sy = 1 if ay > 0 else -1
-        ax, ay = -sx * 481.0, sy * 298.5
-        zc = 690 if sx > 0 else 742
+        ax, ay = -sx * C_HEAD[0], sy * (C_HEAD[4] if len(C_HEAD) > 4 and sx > 0 else C_HEAD[1])
+        zc = C_HEAD[2] if sx > 0 else C_HEAD[3]
     return ax, ay, zc
 
 def build_rotores(cfg):
@@ -379,6 +384,15 @@ def build_rotores(cfg):
     for nm in AXES:
         ax, ay, zc = head_layout(cfg, nm)
         hx, hy, hz = HINGE[nm]
+        if cfg == 'C' and C_FOLD_V2:   # rótula de plegado desplazada hacia fuera: el brazo pasa por fuera del depósito
+            sg = 1 if hy > 0 else -1
+            hy_c = sg * (235.0 if hx > 0 else 300.0)
+            hz_c = hz if hx > 0 else 720.0          # traseros suben: cruzan por encima de los delanteros (≥ 59 mm entre ejes)
+            # en L: primero hacia fuera a la altura de la bisagra y luego vertical (deja paso al brazo del otro lado)
+            box(f'Rótula de plegado {nm}', (hx, (hy + hy_c) / 2, hz), (64, abs(hy_c - hy) + 64, 64), 'Gris claro mate', coll(PFX + 'brazos'), bev=10)
+            if abs(hz_c - hz) > 1:
+                box(f'Montante de rótula {nm}', (hx, hy_c, (hz + hz_c) / 2), (64, 64, abs(hz_c - hz) + 64), 'Gris claro mate', coll(PFX + 'brazos'), bev=10)
+            hy, hz = hy_c, hz_c
         za = zc + 28
         u = Vector((hx - ax, hy - ay)).normalized()           # hacia la bisagra (en planta)
         yaw = math.atan2(u.y, u.x)
@@ -408,13 +422,16 @@ def build_rotores(cfg):
         for lvl, zr in (('superior', zc + 63), ('superior 2', zc + 107), ('inferior', zc - 71), ('inferior 2', zc - 115)):
             lathe(f'Aro rótulo {lvl} {nm}', ax, ay, [(0, zr), (76.5, zr), (76.5, zr + 8), (0, zr + 8)], 'Rótulo blanco', cm, segs=48)
         # --- abrazaderas de hélice
-        if cfg == 'C':
+        f_in = Vector((-math.copysign(1, ax), -math.copysign(1, ay))).normalized()   # diagonal hacia el centro
+        if cfg == 'C' and C_FOLD_V2:     # pasadores perpendiculares a la diagonal libre: la lanza sale entre las palas
+            ang_u = ang_l = math.atan2(f_in.y, f_in.x) + math.pi / 2
+        elif cfg == 'C':
             t = Vector((1, -1)).normalized() if ax * ay > 0 else Vector((1, 1)).normalized()
             ang_u = ang_l = math.atan2(t.y, t.x)
         else:
             ang_u, ang_l = 0.0, math.pi / 2
-        stadium(f'Abrazadera superior {nm}', ax, ay, zc + 125, zc + 139, 82.5, 22, ang_u, K, ch)
-        stadium(f'Abrazadera inferior {nm}', ax, ay, zc - 139, zc - 125, 95.0, 22, ang_l, K, ch)
+        stadium(f'Abrazadera superior {nm}', ax, ay, zc + 125, zc + 139, BAR_U, 22, ang_u, K, ch)
+        stadium(f'Abrazadera inferior {nm}', ax, ay, zc - 139, zc - 125, BAR_L, 22, ang_l, K, ch)
         lathe(f'Tapa superior {nm}', ax, ay, [(0, zc + 139), (34, zc + 139), (30, zc + 150), (16, zc + 157), (0, zc + 158)], G, ch, segs=32, angle=60)
         lathe(f'Tapa inferior {nm}', ax, ay, [(0, zc - 158), (16, zc - 157), (30, zc - 150), (34, zc - 139), (0, zc - 139)], G, ch, segs=32, angle=60)
         sp = SPIN[nm]
@@ -423,10 +440,16 @@ def build_rotores(cfg):
                 pa = pa0 + (0 if side > 0 else math.pi)
                 px, py = ax + R_PIN * math.cos(pa), ay + R_PIN * math.sin(pa)
                 vcyl(f'Pasador {lvl} {nm} {"ab"[k]}', px, py, zb - 10, zb + 10, 20, G, ch, segs=20)
-                b = blade(f'Pala {lvl} {nm} {"ab"[k]}', ch, spin=s)
+                b = blade(f'Pala {lvl} {nm} {"ab"[k]}', ch, spin=s, L=R_TIP - R_PIN)
                 b.location = mm(px, py, zb + (0 if cfg == 'A' else (5 if k else -5)))
                 if cfg == 'A':
                     b.rotation_euler = Euler((0, 0, pa))
+                elif cfg == 'C' and C_FOLD_V2:
+                    if lvl == 'superior':   # planas sobre el costado, paralelas a X, hacia el centro
+                        b.rotation_euler = Euler((0, 0, 0.0 if ax < 0 else math.pi))
+                    else:                   # colgando junto a la góndola, cuerda tangente
+                        b.location = mm(px, py, zb)
+                        b.rotation_euler = Euler((0, math.pi / 2, pa))
                 else:   # palas plegadas a lo largo del brazo, hacia el cuerpo
                     pitch = math.atan2(hz - za, Vector((hx - ax, hy - ay)).length)
                     b.rotation_euler = Euler((0, -pitch, yaw))
@@ -434,7 +457,9 @@ def build_rotores(cfg):
         if nm in ('M3', 'M4'):
             sy = 1 if ay > 0 else -1
             top = Vector((ax, ay, zc - 158))
-            bot = Vector((ax + u.x * 90, ay + u.y * 90, zc - 330))
+            fold = cfg == 'C' and C_FOLD_V2       # lanza articulada recogida hacia dentro
+            dv = f_in * 70 if fold else u * 90
+            bot = Vector((ax + dv.x, ay + dv.y, zc - (250 if fold else 330)))
             box(f'Articulación de la lanza {nm}', tuple(top + Vector((0, 0, -16))), (40, 40, 30), G, ca, bev=6)
             cyl_between(f'Lanza de rociado {nm}', tuple(top + Vector((0, 0, -25))), tuple(bot + Vector((0, 0, 70))), 32, G, ca, segs=24, bev=3)
             vcyl(f'Aspersor {nm}', bot.x, bot.y, bot.z, bot.z + 80, 70, G, ca, segs=40, bev=8)

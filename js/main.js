@@ -155,7 +155,13 @@ const MODELOS = {
     nota: 'Borrador previo, procedural y con medidas heredadas (hélice 38"). Se rehará sobre el T50 original.',
     cotasDetalle: cotasCustom,
   },
-  m3: { nombre: 'Modelo 3 (pendiente)', corto: 'Modelo 3', pendiente: true },
+  mod39: {
+    nombre: 'T50 modificado · medidas del proyecto (hélices 39")', corto: 'T50 mod 39"', tipo: 'glb',
+    ruta: (c) => globalThis.T50_GLB?.mod39?.[c] || `modelo/mod39/T50_mod39_config_${c}.glb`,
+    dims: { A: [2858, 2685, 790], B: [2030, 1866, 790], C: [1170, 670, 857] },
+    nota: 'Variante del modelo 2 ajustada a las envolventes del proyecto. Para cumplirlas: brazos más largos (rotores en x ±929, y ±842,5 delante y ±810 detrás) y hélices de Ø1.000 (≈39") en lugar de 54"; depósito y tapa 30 mm más bajos (alto 790). En C los brazos se cruzarían 9 mm: se resuelve con rótulas de plegado en L supuestas (no del T50 real). Mismos soportes portatepes y tepe; holgura tepe–bombas 19 mm.',
+    cotasDetalle: cotasMod39,
+  },
   m4: { nombre: 'Modelo 4 (pendiente)', corto: 'Modelo 4', pendiente: true },
 };
 const clave = (m, c) => `${m}:${c}`;
@@ -243,6 +249,31 @@ function cotasMod(gd, id) {
   cota(gd, [-60, 40, 120], [-60, 40, 230], [0, 0, 0], 0, 'Holgura depósito 110', true);
 }
 
+// Cotas del modelo 3 (medidas del proyecto, hélices 39")
+const R_39 = { M1: [929, -842.5], M2: [929, 842.5], M3: [-929, 810], M4: [-929, -810] };
+function cotasMod39(gd, id) {
+  const { M1, M2, M3, M4 } = R_39;
+  if (id !== 'C') {
+    cota(gd, [M1[0], M1[1], 880], [M2[0], M2[1], 880], [1, 0, 0], 0, `Ejes delanteros ${fmt(M2[1] - M1[1])}`, true);
+    cota(gd, [M4[0], M4[1], 880], [M3[0], M3[1], 880], [-1, 0, 0], 0, `Ejes traseros ${fmt(M3[1] - M4[1])}`, true);
+    cota(gd, [M4[0], M4[1], 880], [M1[0], M1[1], 880], [0, -1, 0], 0, `Batalla ${fmt(M1[0] - M4[0])}`, true);
+    cota(gd, [M3[0], M3[1], 900], [M1[0], M1[1], 900], [0, 0, 1], 0, `Diagonal ${fmt(Math.hypot(M1[0] - M3[0], M1[1] - M3[1]))}`, true);
+    cota(gd, [M1[0], M1[1], 363], [M1[0], M1[1], 627], [1, 0, 0], 200, 'Hélices del. 363 / 627', true);
+    cota(gd, [M4[0], M4[1], 458], [M4[0], M4[1], 722], [-1, 0, 0], 200, 'Hélices tras. 458 / 722', true);
+  }
+  if (id === 'A') cota(gd, [M4[0] - 500, M4[1], 740], [M4[0] + 500, M4[1], 740], [0, -1, 0], 0, 'Ø1.000 (≈39")', true);
+  cota(gd, [-428.5, -335, 455], [428.5, -335, 455], [0, -1, 0], 120, 'Barriga 857', true);
+  cota(gd, [-428.5, -335, 455], [-428.5, 335, 455], [-1, 0, 0], 120, 'Barriga 670', true);
+  cota(gd, [-400, -300, 0], [400, -300, 0], [0, -1, 0], 140, 'Patín 800', true);
+  cota(gd, [-400, -300, 0], [-400, 300, 0], [-1, 0, 0], 140, 'Vía 600 (ejes)', true);
+  cota(gd, [-250, -250, 120], [250, -250, 120], [0, 0, 1], 20, 'Tepe 500', true);
+  cota(gd, [100, 40, 120], [100, 40, 139], [0, 0, 0], 0, 'Holgura bombas 19', true);
+  if (id === 'C') {
+    cota(gd, [-508.5, -258.5, 960], [508.5, -258.5, 960], [0, 0, 1], 0, 'Cabezas 1.017', true);
+    cota(gd, [508.5, -258.5, 960], [508.5, 258.5, 960], [0, 0, 1], 0, 'Cabezas 517', true);
+  }
+}
+
 // nombre de grupo a partir del nombre de la pieza del GLB
 function grupoDe(n) {
   const t = n.toLowerCase();
@@ -250,7 +281,7 @@ function grupoDe(n) {
   if (/motor|góndola|esc|rótulo/.test(t)) return 'Motores';
   if (/brazo|bisagra|abrazadera/.test(t)) return 'Brazos';
   if (/tepe|sedum/.test(t)) return 'Carga (tepe de sedum)';
-  if (estado.mod === 'mod' || cargandoMod) { if (/pata|patín|travesaño|racor|brida|tapón|bandeja|tornillo brida/.test(t)) return 'Soportes portatepes'; }
+  if (cargandoMod) { if (/pata|patín|travesaño|racor|brida|tapón|bandeja|tornillo brida/.test(t)) return 'Soportes portatepes'; }
   if (/tren|pata|patín|taco|travesaño/.test(t)) return 'Tren de aterrizaje';
   if (/depósito|tanque|tapa|bomba/.test(t)) return 'Depósito';
   if (/aspersor|lanza|manguera|boquilla/.test(t)) return 'Aspersión';
@@ -266,7 +297,7 @@ async function crearConfig(mod, id) {
   let m;
   if (def.tipo === 'glb') {
     m = await cargarGLB(def.ruta(id));
-    cargandoMod = mod === 'mod';
+    cargandoMod = mod === 'mod' || mod === 'mod39';
     m.scale.setScalar(1000); // GLB en metros, visor en mm
     m.traverse((o) => {
       if (!o.isMesh) return;
@@ -337,7 +368,7 @@ function pintarFicha() {
     const d = mod - nom, ok = Math.abs(d) <= 5;
     return `<tr><td>${n}</td><td>${fmt(nom)}</td><td>${fmt(mod, 1)}</td><td class="${ok ? 'ok' : 'ko'}">${ok ? '✓' : '⚠'} ${d >= 0 ? '+' : ''}${fmt(d, 1)}</td></tr>`;
   };
-  $('#ficha').innerHTML = `<table><thead><tr><th></th><th>${MODELOS[estado.mod].tipo === 'glb' ? 'Oficial' : 'Proyecto'}</th><th>Modelo 3D</th><th>Δ</th></tr></thead><tbody>
+  $('#ficha').innerHTML = `<table><thead><tr><th></th><th>${estado.mod === 'mod39' ? 'Proyecto' : 'Oficial'}</th><th>Modelo 3D</th><th>Δ</th></tr></thead><tbody>
     ${fila('Largo', dims[0], e.L)}${fila('Ancho', dims[1], e.W)}${fila('Alto', dims[2], e.H)}</tbody></table>
     <p class="nota">Medidas en mm. Tolerancia de comprobación ±5 mm.</p>`;
   $('#titulo-cfg').textContent = `${def.nombre} · Config ${id} · ${CFG_NOMBRES[id]}`;
@@ -347,7 +378,7 @@ function pintarFicha() {
     const d = def.dims[b.dataset.cfg]; b.querySelector('small').textContent = `${fmt(d[0])} × ${fmt(d[1])} × ${fmt(d[2])} mm`;
   });
   document.querySelectorAll('[data-mod]').forEach((b) => b.classList.toggle('activo', b.dataset.mod === estado.mod));
-  document.querySelectorAll('.solo-custom').forEach((el) => { el.style.display = estado.mod === 'mod' ? '' : 'none'; });
+  document.querySelectorAll('.solo-custom').forEach((el) => { el.style.display = /^mod/.test(estado.mod) ? '' : 'none'; });
   document.querySelectorAll('.solo-proc').forEach((el) => { el.style.display = MODELOS[estado.mod].tipo === 'proc' ? '' : 'none'; });
 }
 
@@ -537,7 +568,7 @@ window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
   if (e.key === 'm' || e.key === 'M') setModo(estado.modo === 'medir' ? 'inspeccionar' : 'medir');
   if (['1', '2', '3'].includes(e.key)) setConfig('ABC'[+e.key - 1]);
-  if (['q', 'w'].includes(e.key)) setConfig(estado.cfg, e.key === 'q' ? 'serie' : 'mod');
+  if (['q', 'w', 'e'].includes(e.key)) setConfig(estado.cfg, { q: 'serie', w: 'mod', e: 'mod39' }[e.key]);
 });
 
 // ---------------------------------------------------------------------------

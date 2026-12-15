@@ -305,6 +305,9 @@ async function crearConfig(mod, id) {
       o.userData.nombre = o.name || o.parent?.name || 'Pieza';
       o.userData.grupo = grupoDe(o.userData.nombre);
       if (/tepe|sedum/i.test(o.userData.nombre)) o.userData.esCarga = true;
+      // la fibra de carbono de Blender es procedural y llega sin color al GLB
+      const mt = o.material;
+      if (mt && /carbono/i.test(mt.name) && !mt.map && mt.color.getHex() === 0xffffff) { mt.color.setHex(0x161719); mt.metalness = 0.2; mt.roughness = 0.32; }
     });
   } else m = construirModelo(id);
   m.updateMatrixWorld(true);
@@ -404,7 +407,7 @@ async function setConfig(id, mod = estado.mod) {
   $('#archivos').innerHTML = MODELOS[mod].tipo === 'glb'
     ? `Archivo original config ${id}: <a href="${MODELOS[mod].ruta(id)}" download="T50_${mod}_config_${id}.glb">GLB</a> · <a href="docs/${mod}/T50_${mod}_config_${id}_isometrico.png" target="_blank">render Blender</a>`
     : `Archivos config ${id}: <a href="modelo/T50_custom_config_${id}.glb" download>GLB</a> · <a href="modelo/T50_custom_config_${id}.stl" download>STL</a>`;
-  if (cambiaMod) vista('iso');
+  if (cambiaMod) encuadre();
   // precarga del resto de configuraciones del modelo
   for (const c of Object.keys(CFG_NOMBRES)) asegurar(mod, c).catch(() => {});
 }
@@ -452,7 +455,7 @@ function vista(nombre) {
   const r = Math.max(e.L, e.W, e.H * 2) * 0.62;
   const centro = V(0, 0, e.H / 2);
   const d = V(...VISTAS[nombre]).normalize();
-  const dist = r / Math.tan(THREE.MathUtils.degToRad(persp.fov / 2)) * 1.15;
+  const dist = r / Math.tan(THREE.MathUtils.degToRad(persp.fov / 2)) * 0.95;
   controls.target.copy(centro);
   camera.position.copy(centro).addScaledVector(d, dist);
   if (camera === orto) { orto.zoom = 2000 / (r * 1.15); orto.updateProjectionMatrix(); }
@@ -638,10 +641,13 @@ function camara(az, el, dist, alto = 450) {
   camera.position.copy(V(Math.cos(a) * Math.cos(e) * dist, Math.sin(a) * Math.cos(e) * dist, alto + Math.sin(e) * dist));
   controls.update();
 }
+function encuadre() {
+  usarCamara('persp');
+  const e = envs[actual()]; camara(-35, 16, Math.max(e.L, e.W, 1500) * 1.2, e.H * 0.5);
+}
 $('#presentacion').addEventListener('click', () => {
   for (const id of ['#v-cotas', '#v-detalle', '#v-disco', '#v-rejilla', '#v-env', '#v-ejes']) $(id).checked = false;
-  aplicarVisibilidad(); usarCamara('persp');
-  const e = envs[actual()]; camara(-40, 20, Math.max(e.L, e.W) * 1.45, e.H * 0.55);
+  aplicarVisibilidad(); encuadre();
 });
 window.T50 = { exportarGLB, exportarSTL, setConfig, vista, envs, modelos, camara, estado };
 
@@ -674,5 +680,5 @@ animar();
   let mod = (h.match(/modelo=(\w+)/) || [])[1] || 'serie';
   if (!MODELOS[mod] || MODELOS[mod].pendiente) mod = 'serie';
   estado.mod = mod;
-  setConfig(ini, mod).then(() => { vista('iso'); document.body.classList.add('listo'); });
+  setConfig(ini, mod).then(() => { encuadre(); document.body.classList.add('listo'); });
 }

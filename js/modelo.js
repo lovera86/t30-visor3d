@@ -4,6 +4,7 @@
 // three.js usa Y hacia arriba, así que todo pasa por V(x, y, z) -> (x, z, -y).
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const V = (x, y, z) => new THREE.Vector3(x, z, -y);
 export const fromThree = (v) => ({ x: v.x, y: -v.z, z: v.y });
@@ -89,7 +90,7 @@ texCepillado.colorSpace = THREE.NoColorSpace;
 // ---------------------------------------------------------------------------
 const phys = (o) => new THREE.MeshPhysicalMaterial(o);
 const M = {
-  gris: phys({ color: 0xa4a8ac, roughness: 0.48, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.4 }),
+  gris: phys({ color: 0x7c8085, roughness: 0.5, metalness: 0, clearcoat: 0.2, clearcoatRoughness: 0.45 }),
   grisClaro: phys({ color: 0xc2c5c8, roughness: 0.42, clearcoat: 0.3 }),
   deposito: phys({ color: 0xe9ebed, roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.25 }),
   negro: phys({ color: 0x1b1d20, roughness: 0.5, metalness: 0.1, clearcoat: 0.25, clearcoatRoughness: 0.5 }),
@@ -195,6 +196,37 @@ function palaMesh(nombre, u0, u1, info) {
   return g;
 }
 
+
+// Carcasa curva: planta rectangular con esquinas redondeadas (delante rf, detrás rr), extruida en
+// altura con bisel grande y deformada con funciones de ancho sy(t) y largo sx(t, delante) según la altura.
+const suave = (a) => a * a * (3 - 2 * a);
+function casco(nombre, grupo, o, mat, info = '') {
+  const { x0, x1, w, z0, z1, rf, rr, bev, sy, sx, cx } = o;
+  const bs = bev * 0.9, xa = x0 + bs, xb = x1 - bs, ya = w / 2 - bs, f = rf - bs * 0.5, r = rr - bs * 0.5;
+  const s = new THREE.Shape();
+  s.moveTo(xa + r, -ya); s.lineTo(xb - f, -ya); s.absarc(xb - f, -ya + f, f, -Math.PI / 2, 0);
+  s.lineTo(xb, ya - f); s.absarc(xb - f, ya - f, f, 0, Math.PI / 2);
+  s.lineTo(xa + r, ya); s.absarc(xa + r, ya - r, r, Math.PI / 2, Math.PI);
+  s.lineTo(xa, -ya + r); s.absarc(xa + r, -ya + r, r, Math.PI, Math.PI * 1.5);
+  let g = new THREE.ExtrudeGeometry(s, { depth: z1 - z0 - 2 * bev, steps: 16, bevelEnabled: true, bevelThickness: bev, bevelSize: bs, bevelSegments: 10, curveSegments: 24 });
+  g.rotateX(-Math.PI / 2); g.translate(0, z0 + bev, 0);
+  g.deleteAttribute('uv'); g.deleteAttribute('normal');
+  g = mergeVertices(g, 0.01);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const X = p.getX(i), Y = p.getY(i), t = THREE.MathUtils.clamp((Y - z0) / (z1 - z0), 0, 1);
+    p.setZ(i, p.getZ(i) * sy(t));
+    p.setX(i, cx + (X - cx) * sx(t, X > cx));
+  }
+  g.computeVertexNormals();
+  return tag(new THREE.Mesh(g, mat), nombre, grupo, info);
+}
+// perfiles de las carcasas
+const syFrontal = (t) => (t < 0.55 ? 0.7 + 0.3 * suave(t / 0.55) : t > 0.82 ? 1 - 0.07 * suave((t - 0.82) / 0.18) : 1);
+const sxFrontal = (t, del) => (!del ? 1 : t < 0.5 ? 0.8 + 0.2 * suave(t / 0.5) : t > 0.86 ? 1 - 0.1 * suave((t - 0.86) / 0.14) : 1);
+const syTanque = (t) => (t < 0.35 ? 0.86 + 0.14 * suave(t / 0.35) : t > 0.7 ? 1 - 0.09 * suave((t - 0.7) / 0.3) : 1);
+const sxTanque = (t) => (t < 0.35 ? 0.92 + 0.08 * suave(t / 0.35) : t > 0.75 ? 1 - 0.05 * suave((t - 0.75) / 0.25) : 1);
+
 // ---------------------------------------------------------------------------
 // Fuselaje
 // ---------------------------------------------------------------------------
@@ -203,34 +235,35 @@ function fuselaje(root) {
   const B = P.barriga, F = 'Fuselaje';
   g.add(caja('Barriga (base inferior)', F, [0, 0, B.z + B.e / 2], [B.L, B.W, B.e], M.negro, 6,
     `Base inferior del fuselaje ${B.L} × ${B.W} mm. Aquí se anclan los soportes portatepes.`));
-  g.add(caja('Bahía inferior', F, [-20, 0, 310], [640, 460, 80], M.negro, 18, 'Bomba, caudalímetro y electrónica de pulverización'));
+  g.add(casco('Bahía inferior', F, { x0: -340, x1: 300, w: 470, z0: 268, z1: 360, rf: 90, rr: 60, bev: 28, cx: -20,
+    sy: (t) => 0.84 + 0.16 * suave(t), sx: (t) => 0.92 + 0.08 * suave(t) }, M.negro, 'Bomba, caudalímetro y electrónica de pulverización'));
   // tornillería de la barriga
   for (const sx of [-1, 1]) for (const sy of [-1, 1]) g.add(tubo('Tornillo', F, [sx * 400, sy * 305, B.z + B.e], [sx * 400, sy * 305, B.z + B.e + 4], 7, M.aro));
 
   // depósito blanco con nervios moldeados y tapa roscada
-  g.add(caja('Depósito', F, [-130, 0, 555], [500, 500, 410], M.deposito, 90, 'Depósito de líquido (40 L en el T50 de serie)', 0, 8));
-  for (const z of [455, 610]) g.add(caja('Nervio del depósito', F, [-130, 0, z], [470, 506, 14], M.deposito, 7, '', 0, 3));
+  g.add(casco('Depósito', F, { x0: -385, x1: 135, w: 510, z0: 345, z1: 765, rf: 150, rr: 150, bev: 70, cx: -125, sy: syTanque, sx: sxTanque },
+    M.deposito, 'Depósito de líquido (40 L en el T50 de serie)'));
+  g.add(casco('Asa del depósito', F, { x0: -300, x1: 60, w: 300, z0: 742, z1: 772, rf: 60, rr: 60, bev: 12, cx: -120, sy: () => 1, sx: () => 1 }, M.grisClaro));
   g.add(torno('Tapa del depósito', F, [-150, 0, 758], [[0, 0], [72, 0], [72, 6], [66, 10], [66, 24], [60, 28], [0, 28]], M.grisClaro, 'Boca de llenado'));
   for (let k = 0; k < 24; k++) {
     const a = (k / 24) * Math.PI * 2;
     g.add(caja('Moleteado tapa', F, [-150 + Math.cos(a) * 66, Math.sin(a) * 66, 775], [6, 6, 12], M.grisClaro, 0, '', -a));
   }
 
-  // módulo frontal gris: perfil lateral extruido con bisel
-  const s = new THREE.Shape();
-  [[140, 305], [380, 305], [416, 345], [416, 595], [392, 628], [140, 628]].forEach(([x, z], i) => (i ? s.lineTo(x, z) : s.moveTo(x, z)));
-  const ge = new THREE.ExtrudeGeometry(s, { depth: 496, bevelEnabled: true, bevelThickness: 12, bevelSize: 12, bevelSegments: 5, curveSegments: 8 });
-  ge.translate(0, 0, -248);
-  g.add(tag(new THREE.Mesh(ge, M.gris), 'Módulo frontal', F, 'Aviónica, visión binocular y radar frontal'));
-  g.add(caja('Junta módulo frontal', F, [146, 0, 466], [12, 522, 330], M.negro, 4));
+  // módulo frontal gris con carcasa curva (más estrecho abajo, frente inclinado)
+  const FM = { x0: 135, x1: 425, w: 520, z0: 298, z1: 638, rf: 120, rr: 30, bev: 40, cx: 135, sy: syFrontal, sx: sxFrontal };
+  g.add(casco('Módulo frontal', F, FM, M.gris, 'Aviónica, visión binocular y radar frontal'));
+  const frente = (z) => FM.cx + (FM.x1 - FM.cx) * sxFrontal((z - FM.z0) / (FM.z1 - FM.z0), true);
+  const zo = 565, xf = frente(zo);
+  g.add(casco('Franja de visión', F, { x0: xf - 60, x1: xf + 8, w: 340, z0: zo - 36, z1: zo + 36, rf: 30, rr: 10, bev: 12, cx: xf, sy: () => 1, sx: () => 1 }, M.cristal, 'Franja frontal con visión binocular'));
   for (const sy of [1, -1]) {
-    g.add(caja('Visión binocular', F, [428, sy * 115, 560], [10, 104, 52], M.cristal, 6, 'Sistema de visión binocular frontal'));
     for (const k of [1, -1]) {
-      g.add(tubo('Lente', F, [430, sy * 115 + k * 28, 560], [434, sy * 115 + k * 28, 560], 15, M.aro));
-      g.add(tubo('Lente', F, [431, sy * 115 + k * 28, 560], [435, sy * 115 + k * 28, 560], 11, M.cristal));
+      g.add(tubo('Lente', F, [xf + 4, sy * 110 + k * 27, zo], [xf + 10, sy * 110 + k * 27, zo], 15, M.aro));
+      g.add(tubo('Lente', F, [xf + 5, sy * 110 + k * 27, zo], [xf + 11, sy * 110 + k * 27, zo], 10.5, M.cristal));
     }
-    g.add(caja('LED frontal', F, [433, sy * 115, 560], [3, 10, 18], M.led));
-    g.add(caja('Rejilla lateral', F, [300, sy * 260, 420], [140, 6, 60], M.negroMate, 3));
+    g.add(caja('LED frontal', F, [xf + 9, sy * 110, zo], [3, 10, 20], M.led));
+    const zr = 420, yr = 260 * syFrontal((zr - FM.z0) / (FM.z1 - FM.z0)) - 3;
+    g.add(caja('Rejilla lateral', F, [280, sy * yr, zr], [130, 6, 50], M.negroMate, 3));
   }
   // radar omnidireccional superior
   g.add(torno('Radar superior', F, [290, 0, 640], [[0, 0], [70, 0], [70, 10], [62, 18], [62, 140], [56, 148], [36, 150], [0, 150]], M.grisClaro, 'Radar omnidireccional (Ø124)'));

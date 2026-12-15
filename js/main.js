@@ -4,6 +4,10 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { STLExporter } from 'three/addons/exporters/STLExporter.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { V, fromThree, P, CONFIGS, MATERIALES, construirModelo, envolvente } from './modelo.js';
 
 const $ = (s) => document.querySelector(s);
@@ -16,7 +20,7 @@ const vp = $('#viewport');
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.type = THREE.VSMShadowMap;
 renderer.localClippingEnabled = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.85;
@@ -27,7 +31,15 @@ labels.domElement.className = 'capa-etiquetas';
 vp.appendChild(labels.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xeef1f5);
+// fondo de estudio: degradado radial claro
+const fondo = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const g = c.getContext('2d'), grd = g.createRadialGradient(256, 200, 20, 256, 300, 420);
+  grd.addColorStop(0, '#ffffff'); grd.addColorStop(0.55, '#eceef1'); grd.addColorStop(1, '#c9ced5');
+  g.fillStyle = grd; g.fillRect(0, 0, 512, 512);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+scene.background = fondo;
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.65;
@@ -42,12 +54,18 @@ controls.enableDamping = true;
 controls.target.copy(V(0, 0, 400));
 controls.screenSpacePanning = true;
 
+const composer = new EffectComposer(renderer);
+const pasoRender = new RenderPass(scene, persp);
+const pasoAO = new GTAOPass(scene, persp, 800, 600);
+pasoAO.updateGtaoMaterial({ radius: 120, distanceExponent: 1.5, thickness: 60, scale: 1.2, samples: 16 });
+pasoAO.blendIntensity = 0.9;
+composer.addPass(pasoRender); composer.addPass(pasoAO); composer.addPass(new OutputPass());
 scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 0.5));
 const sol = new THREE.DirectionalLight(0xffffff, 2.4);
 sol.position.copy(V(2500, -3000, 6000));
 sol.castShadow = true;
 sol.shadow.mapSize.set(4096, 4096);
-sol.shadow.bias = -0.0002; sol.shadow.normalBias = 1.5; sol.shadow.radius = 3;
+sol.shadow.bias = -0.0003; sol.shadow.normalBias = 1; sol.shadow.radius = 14; sol.shadow.blurSamples = 20;
 Object.assign(sol.shadow.camera, { left: -2500, right: 2500, top: 2500, bottom: -2500, near: 100, far: 15000 });
 scene.add(sol);
 const relleno = new THREE.DirectionalLight(0xdfe8ff, 0.8); relleno.position.copy(V(-3000, 2500, 2000)); scene.add(relleno);
@@ -57,7 +75,7 @@ suelo.rotation.x = -Math.PI / 2; suelo.receiveShadow = true;
 scene.add(suelo);
 
 const rejilla = new THREE.Group();
-const g1 = new THREE.GridHelper(8000, 80, 0xb8c0cc, 0xd3d9e1); // 100 mm
+const g1 = new THREE.GridHelper(8000, 80, 0xc4cad3, 0xdde1e7); // 100 mm
 const g2 = new THREE.GridHelper(8000, 8, 0x8e99a8, 0x8e99a8);   // 1 m
 g1.position.y = 0.5; g2.position.y = 1;
 rejilla.add(g1, g2);
@@ -215,7 +233,7 @@ $('#v-girar').addEventListener('change', (e) => { estado.girar = e.target.checke
 // ---------------------------------------------------------------------------
 function tamano() {
   const w = vp.clientWidth, h = vp.clientHeight;
-  renderer.setSize(w, h); labels.setSize(w, h);
+  renderer.setSize(w, h); labels.setSize(w, h); composer.setSize(w, h);
   persp.aspect = w / h; persp.updateProjectionMatrix();
   const hh = 2000;
   Object.assign(orto, { left: -hh * w / h, right: hh * w / h, top: hh, bottom: -hh });
@@ -235,7 +253,7 @@ function usarCamara(tipo) {
     nueva.position.copy(controls.target).addScaledVector(dirv, d);
   }
   nueva.updateProjectionMatrix();
-  camera = nueva; controls.object = nueva; controls.update();
+  camera = nueva; controls.object = nueva; pasoRender.camera = nueva; pasoAO.camera = nueva; controls.update();
   document.querySelectorAll('[data-cam]').forEach((b) => b.classList.toggle('activo', b.dataset.cam === tipo));
 }
 document.querySelectorAll('[data-cam]').forEach((b) => b.addEventListener('click', () => usarCamara(b.dataset.cam)));
@@ -423,7 +441,7 @@ export function exportarSTL(id) {
 }
 $('#e-glb').addEventListener('click', async () => descargar(await exportarGLB(estado.cfg), `T50_custom_config_${estado.cfg}.glb`));
 $('#e-stl').addEventListener('click', () => descargar(exportarSTL(estado.cfg), `T50_custom_config_${estado.cfg}.stl`));
-$('#e-png').addEventListener('click', () => { renderer.render(scene, camera); renderer.domElement.toBlob((b) => descargar(b, `T50_custom_config_${estado.cfg}.png`)); });
+$('#e-png').addEventListener('click', () => { pintar(); renderer.domElement.toBlob((b) => descargar(b, `T50_custom_config_${estado.cfg}.png`)); });
 function camara(az, el, dist, alto = 450) {
   const a = THREE.MathUtils.degToRad(az), e = THREE.MathUtils.degToRad(el);
   controls.target.copy(V(0, 0, alto));
@@ -443,6 +461,7 @@ $('#panel').addEventListener('transitionend', tamano);
 // ---------------------------------------------------------------------------
 // Bucle
 // ---------------------------------------------------------------------------
+function pintar() { if (chk('#v-ao')) composer.render(); else renderer.render(scene, camera); }
 const reloj = new THREE.Timer();
 function animar() {
   reloj.update(); const dt = reloj.getDelta();
@@ -450,7 +469,7 @@ function animar() {
     modelos.A.traverse((o) => { if (o.userData.giro) o.rotation.y += o.userData.giro * dt * 6; });
   }
   controls.update();
-  renderer.render(scene, camera);
+  pintar();
   labels.render(scene, camera);
   requestAnimationFrame(animar);
 }

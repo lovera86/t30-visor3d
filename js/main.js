@@ -8,6 +8,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { V, fromThree, P, CONFIGS, MATERIALES, construirModelo, envolvente } from './modelo.js';
 
 const $ = (s) => document.querySelector(s);
@@ -128,18 +129,32 @@ function cota(grupo, a, b, dir, off, texto, detalle = false) {
   grupo.add(lab);
 }
 
-function crearConfig(id) {
-  const m = construirModelo(id);
-  m.visible = false; scene.add(m); modelos[id] = m;
-  const e = envolvente(m); envs[id] = e;
-  const [L, W, H] = CONFIGS[id].dims;
-  const gp = new THREE.Group(), gd = new THREE.Group();
-  const { min: lo, max: hi } = e;
-  // principales: largo, ancho, alto
-  cota(gp, [lo.x, hi.y, hi.z], [hi.x, hi.y, hi.z], [0, 1, 0], 220, `Largo ${fmt(L)} mm`);
-  cota(gp, [hi.x, lo.y, hi.z], [hi.x, hi.y, hi.z], [1, 0, 0], 220, `Ancho ${fmt(W)} mm`);
-  cota(gp, [hi.x, lo.y, 0], [hi.x, lo.y, hi.z], [1, -1, 0], 200, `Alto ${fmt(H)} mm`);
-  // detalle
+// ---------------------------------------------------------------------------
+// Catálogo de modelos (4 huecos). Cada uno tiene configuraciones A, B y C.
+// ---------------------------------------------------------------------------
+const CFG_NOMBRES = { A: 'Brazos y palas desplegados', B: 'Brazos desplegados, palas plegadas', C: 'Brazos plegados (transporte)' };
+const R_SERIE = { M1: [712.5, -855], M2: [712.5, 855], M3: [-712.5, 822.5], M4: [-712.5, -822.5] };
+const MODELOS = {
+  serie: {
+    nombre: 'T50 original (manual DJI)', corto: 'T50 original', tipo: 'glb',
+    ruta: (c) => `modelo/serie/T50_serie_config_${c}.glb`,
+    dims: { A: [2800, 3085, 820], B: [1590, 1900, 820], C: [1115, 750, 900] },
+    nota: 'Agras T50 de serie modelado en Blender a partir del manual de usuario v1.0 (p. 11 despiece, p. 39 cotas). Envolventes = ficha oficial DJI. Detalles finos (mangueras, cables, facetas del morro) simplificados; ángulo exacto de las bisagras del plegado C estimado.',
+    cotasDetalle: cotasSerie,
+  },
+  custom: {
+    nombre: 'T50 portatepes (borrador anterior)', corto: 'Portatepes (borrador)', tipo: 'proc',
+    dims: Object.fromEntries(Object.entries(CONFIGS).map(([k, v]) => [k, v.dims])),
+    nota: 'Borrador previo, procedural y con medidas heredadas (hélice 38"). Se rehará sobre el T50 original.',
+    cotasDetalle: cotasCustom,
+  },
+  m3: { nombre: 'Modelo 3 (pendiente)', corto: 'Modelo 3', pendiente: true },
+  m4: { nombre: 'Modelo 4 (pendiente)', corto: 'Modelo 4', pendiente: true },
+};
+const clave = (m, c) => `${m}:${c}`;
+const loader = new GLTFLoader();
+
+function cotasCustom(gd, id) {
   const B = P.barriga, S = P.soporte, T = P.tepe, zt = P.bandeja.z + P.bandeja.e + T.e;
   cota(gd, [-B.L / 2, -B.W / 2, B.z], [B.L / 2, -B.W / 2, B.z], [0, -1, 0], 240, `Barriga ${fmt(B.L)}`, true);
   cota(gd, [-B.L / 2, -B.W / 2, B.z], [-B.L / 2, B.W / 2, B.z], [-1, 0, 0], 240, `Barriga ${fmt(B.W)}`, true);
@@ -154,8 +169,8 @@ function crearConfig(id) {
     cota(gd, [m2[0], m2[1], 760], [m1[0], m1[1], 760], [0, 1, 0], 0, `Ejes M1–M2 ${fmt(m1[0] - m2[0])}`, true);
     cota(gd, [m4[0], m4[1], 760], [m1[0], m1[1], 760], [1, 0, 0], 0, `Ejes M1–M4 ${fmt(m1[1] - m4[1])}`, true);
     cota(gd, [m3[0], m3[1], 760], [m1[0], m1[1], 760], [0, 0, 1], 0, `Diagonal ${fmt(Math.hypot(m1[0] - m3[0], m1[1] - m3[1]))}`, true);
-    // separación entre el disco de la hélice y la esquina de la barriga
-    const ex = B.L / 2, ey = B.W / 2, dx = m1[0] - ex, dy = m1[1] - ey, dd = Math.hypot(dx, dy), k = (dd - P.helice / 2) / dd;
+    const ex = B.L / 2, ey = B.W / 2, dx = m1[0] - ex, dy = m1[1] - ey, dd = Math.hypot(dx, dy);
+    const k = (dd - P.helice / 2) / dd;
     cota(gd, [ex, ey, P.zPalaInf], [ex + dx * k, ey + dy * k, P.zPalaInf], [0, 0, 1], 0, `Hélice–barriga ${fmt(dd - P.helice / 2)}`, true);
   }
   if (id === 'A') {
@@ -166,64 +181,171 @@ function crearConfig(id) {
     cota(gd, [530, -280, 857], [530, 280, 857], [0, 0, 1], 120, 'Ejes brazos 560', true);
     cota(gd, [-530, -280, 857], [530, -280, 857], [0, 0, 1], 120, 'Ejes brazos 1.060', true);
   }
+}
+
+// Cotas del T50 de serie (medidas del manual, p. 39, y del modelo de Blender)
+function cotasSerie(gd, id) {
+  const { M1, M2, M3, M4 } = R_SERIE;
+  if (id !== 'C') {
+    cota(gd, [M1[0], M1[1], 880], [M2[0], M2[1], 880], [1, 0, 0], 0, `L1 ejes delanteros ${fmt(M2[1] - M1[1])}`, true);
+    cota(gd, [M4[0], M4[1], 880], [M3[0], M3[1], 880], [-1, 0, 0], 0, `L2 ejes traseros ${fmt(M3[1] - M4[1])}`, true);
+    cota(gd, [M4[0], M4[1], 880], [M1[0], M1[1], 880], [0, -1, 0], 0, `L3 ${fmt(M1[0] - M4[0])}`, true);
+    cota(gd, [M3[0], M3[1], 900], [M1[0], M1[1], 900], [0, 0, 1], 0, `Diagonal ${fmt(Math.hypot(M1[0] - M3[0], M1[1] - M3[1]))}`, true);
+    // alturas de brazos y hélices (lado derecho, motores M1 y M4)
+    cota(gd, [M1[0], M1[1], 0], [M1[0], M1[1], 523], [0, -1, 0], 260, 'Brazo del. 523', true);
+    cota(gd, [M1[0], M1[1], 364], [M1[0], M1[1], 628], [1, 0, 0], 260, 'Hélices del. 364 / 628', true);
+    cota(gd, [M4[0], M4[1], 0], [M4[0], M4[1], 618], [0, -1, 0], 260, 'Brazo tras. 618', true);
+    cota(gd, [M4[0], M4[1], 459], [M4[0], M4[1], 723], [-1, 0, 0], 260, 'Hélices tras. 459 / 723', true);
+  }
+  if (id === 'A') {
+    const [x, y] = M4;
+    cota(gd, [x - 687.5, y, 740], [x + 687.5, y, 740], [0, -1, 0], 0, 'Ø1.375 (54")', true);
+  }
+  // fuselaje, depósito y tren
+  cota(gd, [-439, 245, 785], [495, 245, 785], [0, 1, 0], 160, 'Fuselaje 934', true);
+  cota(gd, [495, -245, 785], [495, 245, 785], [1, 0, 0], 160, 'Fuselaje 490', true);
+  cota(gd, [-125, -205, 230], [268, -205, 230], [0, -1, 0], 0, 'Depósito 393', true);
+  cota(gd, [-435, -290, 0], [375, -290, 0], [0, -1, 0], 260, 'Tren largo 810', true);
+  cota(gd, [375, -290, 0], [375, 290, 0], [1, 0, 0], 200, 'Vía tren 580 (ejes)', true);
+  cota(gd, [-603 / 2 - 26, 0, 0], [-603 / 2 - 26, 0, 230], [0, 0, 0], 0, 'Fondo depósito 230', true);
+  cota(gd, [100, 0, 0], [100, 0, 139], [0, 0, 0], 0, 'Bombas 139', true);
+  if (id === 'C') {
+    cota(gd, [-481, -298.5, 960], [-481, 298.5, 960], [0, 0, 1], 0, 'Cabezas 597', true);
+    cota(gd, [-481, -298.5, 960], [481, -298.5, 960], [0, 0, 1], 0, 'Cabezas 962', true);
+  }
+}
+
+// nombre de grupo a partir del nombre de la pieza del GLB
+function grupoDe(n) {
+  const t = n.toLowerCase();
+  if (/hélice|pala|punta/.test(t)) return 'Hélices';
+  if (/motor|góndola|esc|rótulo/.test(t)) return 'Motores';
+  if (/brazo|bisagra|abrazadera/.test(t)) return 'Brazos';
+  if (/tren|pata|patín|taco|travesaño/.test(t)) return 'Tren de aterrizaje';
+  if (/depósito|tanque|tapa|bomba/.test(t)) return 'Depósito';
+  if (/aspersor|lanza|manguera|boquilla/.test(t)) return 'Aspersión';
+  return 'Fuselaje';
+}
+
+function cargarGLB(url) {
+  return new Promise((ok, ko) => loader.load(url, (g) => ok(g.scene), undefined, ko));
+}
+
+async function crearConfig(mod, id) {
+  const def = MODELOS[mod];
+  let m;
+  if (def.tipo === 'glb') {
+    m = await cargarGLB(def.ruta(id));
+    m.scale.setScalar(1000); // GLB en metros, visor en mm
+    m.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = o.receiveShadow = true;
+      o.userData.nombre = o.name || o.parent?.name || 'Pieza';
+      o.userData.grupo = grupoDe(o.userData.nombre);
+    });
+  } else m = construirModelo(id);
+  m.updateMatrixWorld(true);
+  const k = clave(mod, id);
+  m.visible = false; scene.add(m); modelos[k] = m;
+  const mats = new Set(); m.traverse((o) => { if (o.isMesh) [].concat(o.material).forEach((x) => mats.add(x)); });
+  materiales[k] = [...mats];
+  mats.forEach((x) => { x.userData.op0 = x.opacity; x.userData.tr0 = x.transparent; });
+  const e = envolvente(m); envs[k] = e;
+  const [L, W, H] = def.dims[id];
+  const gp = new THREE.Group(), gd = new THREE.Group();
+  const { min: lo, max: hi } = e;
+  cota(gp, [lo.x, hi.y, hi.z], [hi.x, hi.y, hi.z], [0, 1, 0], 220, `Largo ${fmt(L)} mm`);
+  cota(gp, [hi.x, lo.y, hi.z], [hi.x, hi.y, hi.z], [1, 0, 0], 220, `Ancho ${fmt(W)} mm`);
+  cota(gp, [hi.x, lo.y, 0], [hi.x, lo.y, hi.z], [1, -1, 0], 200, `Alto ${fmt(H)} mm`);
+  def.cotasDetalle(gd, id);
   gp.visible = gd.visible = false;
   scene.add(gp, gd);
-  cotas[id] = { gp, gd };
-  // caja envolvente nominal (centrada en el modelo en planta, apoyada en el suelo)
+  cotas[k] = { gp, gd };
   const cx = (lo.x + hi.x) / 2, cy = (lo.y + hi.y) / 2;
   const caja = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(L, H, W)),
     new THREE.LineDashedMaterial({ color: 0x2e9e5b, dashSize: 60, gapSize: 40, depthTest: false, transparent: true, opacity: 0.8 }));
   caja.computeLineDistances(); caja.position.copy(V(cx, cy, H / 2)); caja.visible = false; caja.renderOrder = 9;
-  scene.add(caja); cajasEnv[id] = caja;
+  scene.add(caja); cajasEnv[k] = caja;
 }
-Object.keys(CONFIGS).forEach(crearConfig);
 
 // ---------------------------------------------------------------------------
 // Estado y UI
 // ---------------------------------------------------------------------------
-const estado = { cfg: 'A', modo: 'inspeccionar', girar: false };
+const materiales = {};
+const estado = { mod: 'serie', cfg: 'A', modo: 'inspeccionar', girar: false };
+const actual = () => clave(estado.mod, estado.cfg);
 const chk = (id) => $(id).checked;
 
 function aplicarVisibilidad() {
-  for (const id in modelos) {
-    const act = id === estado.cfg;
-    modelos[id].visible = act;
-    cotas[id].gp.visible = act && chk('#v-cotas');
-    cotas[id].gd.visible = act && chk('#v-detalle');
-    cajasEnv[id].visible = act && chk('#v-env');
+  const ka = actual();
+  for (const k in modelos) {
+    const act = k === ka;
+    modelos[k].visible = act;
+    cotas[k].gp.visible = act && chk('#v-cotas');
+    cotas[k].gd.visible = act && chk('#v-detalle');
+    cajasEnv[k].visible = act && chk('#v-env');
   }
   rejilla.visible = chk('#v-rejilla');
   ejes.visible = chk('#v-ejes');
-  modelos[estado.cfg].traverse((o) => { if (o.userData.esDisco) o.visible = chk('#v-disco'); if (o.userData.esCarga) o.visible = chk('#v-tepe'); });
-  for (const m of [MATERIALES.gris, MATERIALES.negro, MATERIALES.deposito, MATERIALES.grisClaro]) {
-    m.transparent = chk('#v-transp'); m.opacity = chk('#v-transp') ? 0.35 : 1; m.depthWrite = !chk('#v-transp');
+  const m = modelos[ka];
+  if (m) {
+    m.traverse((o) => { if (o.userData.esDisco) o.visible = chk('#v-disco'); if (o.userData.esCarga) o.visible = chk('#v-tepe'); });
+    const tr = chk('#v-transp');
+    for (const x of materiales[ka]) {
+      if (x === MATERIALES.carbono || /carbono|motor|hélice|metal/i.test(x.name)) continue;
+      x.transparent = tr || x.userData.tr0; x.opacity = tr ? 0.35 : x.userData.op0; x.depthWrite = !tr; x.needsUpdate = true;
+    }
   }
-  // las etiquetas CSS2D siguen la visibilidad del padre
   scene.traverse((o) => { if (o.isCSS2DObject) { let v = true, p = o; while (p) { v = v && p.visible; p = p.parent; } o.element.style.display = v ? '' : 'none'; } });
 }
 
 function pintarFicha() {
-  const id = estado.cfg, c = CONFIGS[id], e = envs[id];
+  const id = estado.cfg, def = MODELOS[estado.mod], dims = def.dims[id], e = envs[actual()];
   const fila = (n, nom, mod) => {
     const d = mod - nom, ok = Math.abs(d) <= 5;
     return `<tr><td>${n}</td><td>${fmt(nom)}</td><td>${fmt(mod, 1)}</td><td class="${ok ? 'ok' : 'ko'}">${ok ? '✓' : '⚠'} ${d >= 0 ? '+' : ''}${fmt(d, 1)}</td></tr>`;
   };
-  $('#ficha').innerHTML = `<table><thead><tr><th></th><th>Proyecto</th><th>Modelo 3D</th><th>Δ</th></tr></thead><tbody>
-    ${fila('Largo', c.dims[0], e.L)}${fila('Ancho', c.dims[1], e.W)}${fila('Alto', c.dims[2], e.H)}</tbody></table>
+  $('#ficha').innerHTML = `<table><thead><tr><th></th><th>${estado.mod === 'serie' ? 'Oficial' : 'Proyecto'}</th><th>Modelo 3D</th><th>Δ</th></tr></thead><tbody>
+    ${fila('Largo', dims[0], e.L)}${fila('Ancho', dims[1], e.W)}${fila('Alto', dims[2], e.H)}</tbody></table>
     <p class="nota">Medidas en mm. Tolerancia de comprobación ±5 mm.</p>`;
-  $('#titulo-cfg').textContent = `Config ${id} · ${c.nombre}`;
-  document.querySelectorAll('[data-cfg]').forEach((b) => b.classList.toggle('activo', b.dataset.cfg === id));
+  $('#titulo-cfg').textContent = `${def.nombre} · Config ${id} · ${CFG_NOMBRES[id]}`;
+  $('#nota-modelo').textContent = def.nota;
+  document.querySelectorAll('[data-cfg]').forEach((b) => {
+    b.classList.toggle('activo', b.dataset.cfg === id);
+    const d = def.dims[b.dataset.cfg]; b.querySelector('small').textContent = `${fmt(d[0])} × ${fmt(d[1])} × ${fmt(d[2])} mm`;
+  });
+  document.querySelectorAll('[data-mod]').forEach((b) => b.classList.toggle('activo', b.dataset.mod === estado.mod));
+  document.querySelectorAll('.solo-custom').forEach((el) => { el.style.display = estado.mod === 'custom' ? '' : 'none'; });
 }
 
-function setConfig(id) {
-  if (!CONFIGS[id]) return;
-  estado.cfg = id;
+const cargas = {};
+function asegurar(mod, id) {
+  const k = clave(mod, id);
+  if (!cargas[k]) cargas[k] = crearConfig(mod, id);
+  return cargas[k];
+}
+
+async function setConfig(id, mod = estado.mod) {
+  if (!CFG_NOMBRES[id] || !MODELOS[mod] || MODELOS[mod].pendiente) return;
+  document.body.classList.add('cargando');
+  try { await asegurar(mod, id); } catch (err) {
+    console.error(err); $('#titulo-cfg').textContent = `No se pudo cargar ${MODELOS[mod].nombre} (${id})`; document.body.classList.remove('cargando'); return;
+  }
+  document.body.classList.remove('cargando');
+  const cambiaMod = mod !== estado.mod;
+  estado.cfg = id; estado.mod = mod;
   limpiarSeleccion(); borrarMedidas();
-  aplicarVisibilidad(); pintarFicha(); actualizarSeccionRango();
-  history.replaceState(null, '', `#config=${id}`);
-  $('#archivos').innerHTML = `Archivos config ${id}: <a href="modelo/T50_custom_config_${id}.glb" download>GLB</a> · <a href="modelo/T50_custom_config_${id}.stl" download>STL</a>`;
+  aplicarVisibilidad(); pintarFicha(); actualizarSeccionRango(); aplicarSeccion();
+  history.replaceState(null, '', `#modelo=${mod}&config=${id}`);
+  $('#archivos').innerHTML = mod === 'serie'
+    ? `Archivo original config ${id}: <a href="modelo/serie/T50_serie_config_${id}.glb" download>GLB</a> · <a href="docs/serie/T50_serie_config_${id}_isometrico.png" target="_blank">render Blender</a>`
+    : `Archivos config ${id}: <a href="modelo/T50_custom_config_${id}.glb" download>GLB</a> · <a href="modelo/T50_custom_config_${id}.stl" download>STL</a>`;
+  if (cambiaMod) vista('iso');
+  // precarga del resto de configuraciones del modelo
+  for (const c of Object.keys(CFG_NOMBRES)) asegurar(mod, c).catch(() => {});
 }
 
+document.querySelectorAll('[data-mod]').forEach((b) => b.addEventListener('click', () => setConfig(estado.cfg, b.dataset.mod)));
 document.querySelectorAll('[data-cfg]').forEach((b) => b.addEventListener('click', () => setConfig(b.dataset.cfg)));
 document.querySelectorAll('.vis input').forEach((i) => i.addEventListener('change', aplicarVisibilidad));
 $('#v-girar').addEventListener('change', (e) => { estado.girar = e.target.checked; });
@@ -262,7 +384,7 @@ const VISTAS = {
   iso: [1, -1.25, 0.75], alzado: [0, -1, 0.0001], perfil: [1, 0, 0.0001], planta: [0, -0.0001, 1], trasera: [-1, 0.9, 0.6],
 };
 function vista(nombre) {
-  const e = envs[estado.cfg];
+  const e = envs[actual()];
   const r = Math.max(e.L, e.W, e.H * 2) * 0.62;
   const centro = V(0, 0, e.H / 2);
   const d = V(...VISTAS[nombre]).normalize();
@@ -287,7 +409,7 @@ function pick(ev) {
   const r = renderer.domElement.getBoundingClientRect();
   ptr.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ptr, camera);
-  const hits = ray.intersectObject(modelos[estado.cfg], true).filter((h) => h.object.visible && h.object.isMesh && !(h.object.userData.esDisco && !chk('#v-disco')));
+  const hits = ray.intersectObject(modelos[actual()], true).filter((h) => h.object.visible && h.object.isMesh && !(h.object.userData.esDisco && !chk('#v-disco')));
   if (!chk('#s-activa')) return hits[0];
   return hits.find((h) => seccionPlano.distanceToPoint(h.point) >= 0);
 }
@@ -382,6 +504,7 @@ window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
   if (e.key === 'm' || e.key === 'M') setModo(estado.modo === 'medir' ? 'inspeccionar' : 'medir');
   if (['1', '2', '3'].includes(e.key)) setConfig('ABC'[+e.key - 1]);
+  if (['q', 'w'].includes(e.key)) setConfig(estado.cfg, e.key === 'q' ? 'serie' : 'custom');
 });
 
 // ---------------------------------------------------------------------------
@@ -390,7 +513,7 @@ window.addEventListener('keydown', (e) => {
 const seccionPlano = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
 const NORMALES = { x: new THREE.Vector3(-1, 0, 0), y: new THREE.Vector3(0, 0, 1), z: new THREE.Vector3(0, -1, 0) };
 function actualizarSeccionRango() {
-  const e = envs[estado.cfg], eje = $('#s-eje').value, s = $('#s-pos');
+  const e = envs[actual()], eje = $('#s-eje').value, s = $('#s-pos');
   const [lo, hi] = [e.min[eje], e.max[eje]];
   s.min = Math.floor(lo); s.max = Math.ceil(hi);
   if (+s.value < lo || +s.value > hi) s.value = eje === 'z' ? Math.round(e.H / 2) : 0;
@@ -400,7 +523,7 @@ function aplicarSeccion() {
   const on = chk('#s-activa'), eje = $('#s-eje').value, v = +$('#s-pos').value;
   seccionPlano.normal.copy(NORMALES[eje]); seccionPlano.constant = v;
   const planes = on ? [seccionPlano] : [];
-  [...Object.values(MATERIALES), matSel].forEach((m) => { m.clippingPlanes = planes; m.clipShadows = true; m.needsUpdate = true; });
+  [...new Set([...Object.values(MATERIALES), ...Object.values(materiales).flat(), matSel])].forEach((m) => { m.clippingPlanes = planes; m.clipShadows = true; m.needsUpdate = true; });
   $('#s-valor').textContent = `${eje.toUpperCase()} ≤ ${fmt(v)} mm`;
 }
 $('#s-activa').addEventListener('change', aplicarSeccion);
@@ -415,6 +538,7 @@ function descargar(blob, nombre) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 function copiaSolida(id) {
+  if (MODELOS[estado.mod].tipo === 'glb') { const c = modelos[actual()].clone(true); c.scale.setScalar(1); return c; }
   const c = construirModelo(id);
   const fuera = []; c.traverse((o) => { if (o.userData.esDisco) fuera.push(o); });
   fuera.forEach((o) => o.parent.remove(o));
@@ -429,19 +553,21 @@ function copiaSolida(id) {
   }
   return c;
 }
+const nombreArchivo = (id) => `T50_${estado.mod}_config_${id}`;
 export function exportarGLB(id) {
-  const raiz = new THREE.Group(); raiz.name = `T50_custom_${id}`;
+  const raiz = new THREE.Group(); raiz.name = `${nombreArchivo(id)}`;
   const m = copiaSolida(id); m.scale.setScalar(0.001); raiz.add(m); // glTF en metros
   return new Promise((ok, ko) => new GLTFExporter().parse(raiz, (r) => ok(new Blob([r], { type: 'model/gltf-binary' })), ko, { binary: true }));
 }
 export function exportarSTL(id) {
-  const m = copiaSolida(id); m.rotation.x = Math.PI / 2; m.updateMatrixWorld(true); // Z arriba, mm
+  const m = copiaSolida(id); if (MODELOS[estado.mod].tipo === 'glb') m.scale.setScalar(1000);
+  m.rotation.x = Math.PI / 2; m.updateMatrixWorld(true); // Z arriba, mm
   const dv = new STLExporter().parse(m, { binary: true });
   return new Blob([dv], { type: 'model/stl' });
 }
-$('#e-glb').addEventListener('click', async () => descargar(await exportarGLB(estado.cfg), `T50_custom_config_${estado.cfg}.glb`));
-$('#e-stl').addEventListener('click', () => descargar(exportarSTL(estado.cfg), `T50_custom_config_${estado.cfg}.stl`));
-$('#e-png').addEventListener('click', () => { pintar(); renderer.domElement.toBlob((b) => descargar(b, `T50_custom_config_${estado.cfg}.png`)); });
+$('#e-glb').addEventListener('click', async () => descargar(await exportarGLB(estado.cfg), `${nombreArchivo(estado.cfg)}.glb`));
+$('#e-stl').addEventListener('click', () => descargar(exportarSTL(estado.cfg), `${nombreArchivo(estado.cfg)}.stl`));
+$('#e-png').addEventListener('click', () => { pintar(); renderer.domElement.toBlob((b) => descargar(b, `${nombreArchivo(estado.cfg)}.png`)); });
 function camara(az, el, dist, alto = 450) {
   const a = THREE.MathUtils.degToRad(az), e = THREE.MathUtils.degToRad(el);
   controls.target.copy(V(0, 0, alto));
@@ -451,9 +577,9 @@ function camara(az, el, dist, alto = 450) {
 $('#presentacion').addEventListener('click', () => {
   for (const id of ['#v-cotas', '#v-detalle', '#v-disco', '#v-rejilla', '#v-env', '#v-ejes']) $(id).checked = false;
   aplicarVisibilidad(); usarCamara('persp');
-  const e = envs[estado.cfg]; camara(-40, 20, Math.max(e.L, e.W) * 1.45, e.H * 0.55);
+  const e = envs[actual()]; camara(-40, 20, Math.max(e.L, e.W) * 1.45, e.H * 0.55);
 });
-window.T50 = { exportarGLB, exportarSTL, setConfig, vista, envs, modelos, camara };
+window.T50 = { exportarGLB, exportarSTL, setConfig, vista, envs, modelos, camara, estado };
 
 $('#panel-toggle').addEventListener('click', () => { document.body.classList.toggle('panel-oculto'); setTimeout(tamano, 260); });
 $('#panel').addEventListener('transitionend', tamano);
@@ -465,8 +591,8 @@ function pintar() { if (chk('#v-ao')) composer.render(); else renderer.render(sc
 const reloj = new THREE.Timer();
 function animar() {
   reloj.update(); const dt = reloj.getDelta();
-  if (estado.girar && estado.cfg === 'A') {
-    modelos.A.traverse((o) => { if (o.userData.giro) o.rotation.y += o.userData.giro * dt * 6; });
+  if (estado.girar && estado.cfg === 'A' && modelos[actual()]) {
+    modelos[actual()].traverse((o) => { if (o.userData.giro) o.rotation.y += o.userData.giro * dt * 6; });
   }
   controls.update();
   pintar();
@@ -476,9 +602,13 @@ function animar() {
 
 if (window.innerWidth < 760) document.body.classList.add('panel-oculto');
 tamano();
-const ini = (location.hash.match(/config=([ABC])/) || [])[1] || 'A';
-setConfig(ini);
 pintarMedidas();
-vista('iso');
 animar();
-document.body.classList.add('listo');
+{
+  const h = location.hash;
+  const ini = (h.match(/config=([ABC])/) || [])[1] || 'A';
+  let mod = (h.match(/modelo=(\w+)/) || [])[1] || 'serie';
+  if (!MODELOS[mod] || MODELOS[mod].pendiente) mod = 'serie';
+  estado.mod = mod;
+  setConfig(ini, mod).then(() => { vista('iso'); document.body.classList.add('listo'); });
+}

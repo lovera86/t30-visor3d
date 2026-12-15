@@ -78,3 +78,6 @@ a { color: var(--azul); }
   header h1 { font-size: 13.5px; }
   header .rev, #ayuda { display: none; }
 }
+.botones.modelos button[disabled] { opacity: .45; cursor: not-allowed; }
+.botones.modelos button small { display: block; }
+body.cargando #viewport::after { content: 'Cargando modelo…'; position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); background: rgba(255,255,255,.9); padding: 10px 16px; border-radius: 8px; font-size: 14px; }

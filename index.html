@@ -17,19 +17,30 @@
 <header>
   <button id="panel-toggle" title="Mostrar u ocultar panel">☰</button>
   <div>
-    <h1>Dron agrícola portatepes · base Agras T50 (custom)</h1>
+    <h1>DJI Agras T50 · original y customizaciones</h1>
     <p id="titulo-cfg">Cargando…</p>
   </div>
-  <span class="rev">Rev. B · 15-12-2026</span>
+  <span class="rev">Rev. C · 15-12-2026</span>
 </header>
 
 <aside id="panel">
   <section>
+    <h3>Modelo</h3>
+    <div class="botones col modelos">
+      <button data-mod="serie"><b>1</b> T50 original (manual DJI)</button>
+      <button data-mod="custom"><b>2</b> T50 con modificaciones <small>borrador previo · versión Blender en curso</small></button>
+      <button data-mod="m3" disabled><b>3</b> Pendiente</button>
+      <button data-mod="m4" disabled><b>4</b> Pendiente</button>
+    </div>
+    <p id="nota-modelo" class="nota"></p>
+  </section>
+
+  <section>
     <h3>Configuración</h3>
     <div class="botones col">
-      <button data-cfg="A"><b>A</b> Brazos y palas desplegados<small>2.858 × 2.685 × 790 mm</small></button>
-      <button data-cfg="B"><b>B</b> Brazos desplegados, palas plegadas<small>2.030 × 1.866 × 790 mm</small></button>
-      <button data-cfg="C"><b>C</b> Brazos plegados (transporte)<small>1.170 × 670 × 857 mm</small></button>
+      <button data-cfg="A"><b>A</b> Brazos y palas desplegados<small></small></button>
+      <button data-cfg="B"><b>B</b> Brazos desplegados, palas plegadas<small></small></button>
+      <button data-cfg="C"><b>C</b> Brazos plegados (transporte)<small></small></button>
     </div>
     <div id="ficha"></div>
   </section>
@@ -53,15 +64,15 @@
   <section class="vis">
     <h3>Mostrar</h3>
     <label><input type="checkbox" id="v-cotas" checked> Cotas generales</label>
-    <label><input type="checkbox" id="v-detalle"> Cotas de detalle</label>
+    <label><input type="checkbox" id="v-detalle" checked> Cotas de detalle</label>
     <label><input type="checkbox" id="v-env"> Caja envolvente</label>
     <label><input type="checkbox" id="v-disco"> Barrido de hélices</label>
-    <label><input type="checkbox" id="v-tepe" checked> Tepe de sedum 500 × 500</label>
+    <label class="solo-custom"><input type="checkbox" id="v-tepe" checked> Tepe de sedum 500 × 500</label>
     <label><input type="checkbox" id="v-transp"> Fuselaje transparente</label>
     <label><input type="checkbox" id="v-rejilla" checked> Rejilla (100 mm / 1 m)</label>
     <label class="sin-vis"><input type="checkbox" id="v-ao" checked> Sombreado de contacto (calidad alta)</label>
     <label><input type="checkbox" id="v-ejes"> Ejes X Y Z</label>
-    <label class="sin-vis"><input type="checkbox" id="v-girar"> Girar hélices (config A)</label>
+    <label class="sin-vis solo-custom"><input type="checkbox" id="v-girar"> Girar hélices (config A)</label>
   </section>
 
   <section>
@@ -102,12 +113,12 @@
     <p id="archivos"></p>
   </section>
 
-  <p class="nota pie">Geometría esquemática de diseño. Envolventes según medidas del proyecto. Supuestos: hélice Ø965 (38") coaxial, 2 por brazo; plegado de transporte con brazos verticales; tepe de 80 mm de espesor.</p>
+  <p class="nota pie">Modelo 1: T50 de serie según el manual de usuario DJI v1.0 (cotas p. 39) y ficha oficial; hélices coaxiales 54" (Ø1.375). Cotas en mm. Ejes: X proa, Y izquierda, Z arriba.</p>
 </aside>
 
 <main id="viewport">
   <div id="coords">Arrastra para girar · botón derecho para desplazar · rueda para zoom</div>
-  <div id="ayuda">Teclas: 1 2 3 configuración · M medir · Esc cancelar</div>
+  <div id="ayuda">Teclas: 1 2 3 configuración · Q/W modelo · M medir · Esc cancelar</div>
 </main>
 
 <noscript>Este visor necesita JavaScript y WebGL.</noscript>

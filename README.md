@@ -16,6 +16,16 @@ Modelo 3D paramétrico y visor web del dron customizado a partir del Agras T50, 
 
 El visor compara en vivo estas medidas con la envolvente real del modelo 3D, con una tolerancia de ±5 mm. Las tres cuadran con un margen de 2 mm o menos.
 
+## Modelos del visor (Rev. C)
+
+El visor tiene un selector de 4 modelos, cada uno con sus configuraciones A, B y C:
+
+1. **T50 original (manual DJI)**: modelado en Blender a partir del manual de usuario v1.0 (p. 11 despiece, p. 39 cotas). Archivos en `modelo/serie/` (GLB en metros, Y arriba, y el script `build_t50.py`); renders en `docs/serie/`. Envolventes iguales a las oficiales: A 2800 × 3085 × 820, B 1590 × 1900 × 820, C 1115 × 750 × 900 mm.
+2. **T50 con modificaciones**: sin tren y con soportes portatepes. La versión de Blender está en curso; mientras tanto el visor muestra el borrador procedural anterior.
+3. y 4. Pendientes.
+
+Enlace directo a un modelo: `index.html#modelo=serie&config=A` (`serie` o `custom`).
+
 ## Customización: soportes portatepes (sustituyen al tren)
 
 | Elemento | Valor | Condición |

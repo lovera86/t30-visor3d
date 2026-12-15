@@ -62,6 +62,8 @@ def get_mat(name):
 
 # ------------------------------------------------------------------ utilidades
 ROOT = 'T50 de serie'
+PFX = 'T50 '
+GEAR = True     # False: sin tren (versión modificada)
 def coll(name):
     root = bpy.data.collections.get(ROOT)
     if root is None:
@@ -254,7 +256,7 @@ SPIN = {'M1': 1, 'M2': -1, 'M3': 1, 'M4': -1}
 
 # ------------------------------------------------------------------ fuselaje y depósito (comunes)
 def build_fuselaje():
-    clear_coll('T50 fuselaje'); c = coll('T50 fuselaje')
+    clear_coll(PFX + 'fuselaje'); c = coll(PFX + 'fuselaje')
     G, K, CF = 'Gris claro mate', 'Negro satinado', 'Fibra de carbono'
     # Bastidor central
     for nm, sy in (('izquierda', 1), ('derecha', -1)):
@@ -312,13 +314,15 @@ def build_fuselaje():
         box(f'Antena OcuSync interna {k + 1}', (-437, sy * 105, 600), (4, 34, 150), G, c, bev=1)
         vcyl(f'Antena D-RTK {k + 1}', -300, sy * 160, 730, 785, 50, G, c, segs=32, bev=6)
         cyl_between(f'Antena OcuSync externa {k + 1}', (160, sy * 120, 300), (160, sy * 120, 462), 14, K, c, segs=16, bev=2)
-    # Radar trasero (va sujeto al travesaño trasero del tren)
+    # Radar trasero (va sujeto al travesaño trasero del tren; sin tren lo coloca el script modificado)
+    if not GEAR:
+        return c
     cyl_between('Radar trasero', (-372, 0, 168), (-420, 0, 168), 140, K, c, segs=48, bev=6)
     cyl_between('Cara del radar trasero', (-420, 0, 168), (-424, 0, 168), 110, 'Gris oscuro', c, segs=48)
     return c
 
 def build_deposito():
-    clear_coll('T50 depósito'); c = coll('T50 depósito')
+    clear_coll(PFX + 'depósito'); c = coll(PFX + 'depósito')
     W = 'Blanco hueso'
     loft('Tanque de rociado', [
         (230, octo(130, -10, 85, 25)),
@@ -342,7 +346,7 @@ def build_deposito():
     return c
 
 def build_tren():
-    clear_coll('T50 tren'); c = coll('T50 tren')
+    clear_coll(PFX + 'tren'); c = coll(PFX + 'tren')
     T = 'Gris oscuro'
     prof = [(345, 455), (352, 140), (340, 56), (300, 24), (250, 24), (205, 70), (160, 108), (-200, 108),
             (-250, 78), (-300, 24), (-355, 24), (-405, 45), (-415, 110), (-300, 470)]
@@ -368,9 +372,9 @@ def head_layout(cfg, nm):
     return ax, ay, zc
 
 def build_rotores(cfg):
-    for n in ('T50 brazos', 'T50 motores', 'T50 hélices', 'T50 aspersión'):
+    for n in (PFX + 'brazos', PFX + 'motores', PFX + 'hélices', PFX + 'aspersión'):
         clear_coll(n)
-    cb, cm, ch, ca = coll('T50 brazos'), coll('T50 motores'), coll('T50 hélices'), coll('T50 aspersión')
+    cb, cm, ch, ca = coll(PFX + 'brazos'), coll(PFX + 'motores'), coll(PFX + 'hélices'), coll(PFX + 'aspersión')
     G, K = 'Gris claro mate', 'Negro satinado'
     for nm in AXES:
         ax, ay, zc = head_layout(cfg, nm)
@@ -443,9 +447,10 @@ def build_rotores(cfg):
                                          tuple(bot + Vector((u.x * 30, u.y * 30, 90)))], 12, 'Manguera turquesa', ca)
 
 # ------------------------------------------------------------------ medición y exportación
-COLLS = ('T50 fuselaje', 'T50 depósito', 'T50 tren', 'T50 brazos', 'T50 motores', 'T50 hélices', 'T50 aspersión')
+def colls():
+    return (PFX + 'fuselaje', PFX + 'depósito', PFX + 'tren', PFX + 'brazos', PFX + 'motores', PFX + 'hélices', PFX + 'aspersión')
 def export_objects():
-    return [o for cn in COLLS if bpy.data.collections.get(cn) for o in bpy.data.collections[cn].objects]
+    return [o for cn in colls() if bpy.data.collections.get(cn) for o in bpy.data.collections[cn].objects]
 
 def envelope():
     dg = bpy.context.evaluated_depsgraph_get()

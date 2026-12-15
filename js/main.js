@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { STLExporter } from 'three/addons/exporters/STLExporter.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { V, fromThree, P, CONFIGS, MATERIALES, construirModelo, envolvente } from './modelo.js';
 
 const $ = (s) => document.querySelector(s);
@@ -17,6 +18,8 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.localClippingEnabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.85;
 vp.appendChild(renderer.domElement);
 
 const labels = new CSS2DRenderer();
@@ -25,6 +28,9 @@ vp.appendChild(labels.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xeef1f5);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.65;
 
 const persp = new THREE.PerspectiveCamera(35, 1, 10, 100000);
 const orto = new THREE.OrthographicCamera(-1, 1, 1, -1, -100000, 100000);
@@ -36,15 +42,17 @@ controls.enableDamping = true;
 controls.target.copy(V(0, 0, 400));
 controls.screenSpacePanning = true;
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1.6));
-const sol = new THREE.DirectionalLight(0xffffff, 2.2);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 0.5));
+const sol = new THREE.DirectionalLight(0xffffff, 2.4);
 sol.position.copy(V(2500, -3000, 6000));
 sol.castShadow = true;
-sol.shadow.mapSize.set(2048, 2048);
+sol.shadow.mapSize.set(4096, 4096);
+sol.shadow.bias = -0.0002; sol.shadow.normalBias = 1.5; sol.shadow.radius = 3;
 Object.assign(sol.shadow.camera, { left: -2500, right: 2500, top: 2500, bottom: -2500, near: 100, far: 15000 });
 scene.add(sol);
+const relleno = new THREE.DirectionalLight(0xdfe8ff, 0.8); relleno.position.copy(V(-3000, 2500, 2000)); scene.add(relleno);
 
-const suelo = new THREE.Mesh(new THREE.PlaneGeometry(20000, 20000), new THREE.ShadowMaterial({ opacity: 0.18 }));
+const suelo = new THREE.Mesh(new THREE.PlaneGeometry(20000, 20000), new THREE.ShadowMaterial({ opacity: 0.22 }));
 suelo.rotation.x = -Math.PI / 2; suelo.receiveShadow = true;
 scene.add(suelo);
 
@@ -169,8 +177,7 @@ function aplicarVisibilidad() {
   rejilla.visible = chk('#v-rejilla');
   ejes.visible = chk('#v-ejes');
   modelos[estado.cfg].traverse((o) => { if (o.userData.esDisco) o.visible = chk('#v-disco'); if (o.userData.esCarga) o.visible = chk('#v-tepe'); });
-  MATERIALES.deposito.opacity = chk('#v-transp') ? 0.35 : 0.85;
-  for (const m of [MATERIALES.gris, MATERIALES.negro]) {
+  for (const m of [MATERIALES.gris, MATERIALES.negro, MATERIALES.deposito, MATERIALES.grisClaro]) {
     m.transparent = chk('#v-transp'); m.opacity = chk('#v-transp') ? 0.35 : 1; m.depthWrite = !chk('#v-transp');
   }
   // las etiquetas CSS2D siguen la visibilidad del padre
@@ -393,6 +400,15 @@ function copiaSolida(id) {
   const c = construirModelo(id);
   const fuera = []; c.traverse((o) => { if (o.userData.esDisco) fuera.push(o); });
   fuera.forEach((o) => o.parent.remove(o));
+  const inst = []; c.traverse((o) => { if (o.isInstancedMesh) inst.push(o); });
+  for (const im of inst) {
+    const grp = new THREE.Group(); grp.name = im.name; const mt = new THREE.Matrix4();
+    for (let i = 0; i < im.count; i++) {
+      im.getMatrixAt(i, mt);
+      const m = new THREE.Mesh(im.geometry, im.material); m.applyMatrix4(mt); m.name = im.name; grp.add(m);
+    }
+    im.parent.add(grp); im.parent.remove(im);
+  }
   return c;
 }
 export function exportarGLB(id) {
@@ -408,9 +424,21 @@ export function exportarSTL(id) {
 $('#e-glb').addEventListener('click', async () => descargar(await exportarGLB(estado.cfg), `T50_custom_config_${estado.cfg}.glb`));
 $('#e-stl').addEventListener('click', () => descargar(exportarSTL(estado.cfg), `T50_custom_config_${estado.cfg}.stl`));
 $('#e-png').addEventListener('click', () => { renderer.render(scene, camera); renderer.domElement.toBlob((b) => descargar(b, `T50_custom_config_${estado.cfg}.png`)); });
-window.T50 = { exportarGLB, exportarSTL, setConfig, vista, envs };
+function camara(az, el, dist, alto = 450) {
+  const a = THREE.MathUtils.degToRad(az), e = THREE.MathUtils.degToRad(el);
+  controls.target.copy(V(0, 0, alto));
+  camera.position.copy(V(Math.cos(a) * Math.cos(e) * dist, Math.sin(a) * Math.cos(e) * dist, alto + Math.sin(e) * dist));
+  controls.update();
+}
+$('#presentacion').addEventListener('click', () => {
+  for (const id of ['#v-cotas', '#v-detalle', '#v-disco', '#v-rejilla', '#v-env', '#v-ejes']) $(id).checked = false;
+  aplicarVisibilidad(); usarCamara('persp');
+  const e = envs[estado.cfg]; camara(-40, 20, Math.max(e.L, e.W) * 1.45, e.H * 0.55);
+});
+window.T50 = { exportarGLB, exportarSTL, setConfig, vista, envs, modelos, camara };
 
-$('#panel-toggle').addEventListener('click', () => { document.body.classList.toggle('panel-oculto'); setTimeout(tamano, 220); });
+$('#panel-toggle').addEventListener('click', () => { document.body.classList.toggle('panel-oculto'); setTimeout(tamano, 260); });
+$('#panel').addEventListener('transitionend', tamano);
 
 // ---------------------------------------------------------------------------
 // Bucle

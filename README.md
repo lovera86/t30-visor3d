@@ -38,7 +38,7 @@ Todo el conjunto (patas, patines, bandeja y tepe) queda dentro de la proyección
 - **Barriga de 857 mm de largo por 670 mm de ancho.**
 - **Plegado de transporte con los brazos girados a vertical**, motores arriba (857 mm).
 - **Tepe de 80 mm de espesor.**
-- Fuselaje, góndolas y difusores son geometría esquemática inspirada en el T50. Referencia de serie: [ficha oficial DJI Agras T50](https://ag.dji.com/t50/specs).
+- El aspecto (módulo frontal, radar, depósito, góndolas, motores, hélices con perfil y torsión, materiales) está inspirado en el T50, pero modelado a mano sin planos de DJI: las formas son aproximadas. Referencia de serie: [ficha oficial DJI Agras T50](https://ag.dji.com/t50/specs).
 
 ## Qué se puede hacer en el visor
 
@@ -48,6 +48,7 @@ Todo el conjunto (patas, patines, bandeja y tepe) queda dentro de la proyección
 - **Medir** entre dos puntos del modelo (tecla `M`), con ajuste a vértice y desglose ΔX ΔY ΔZ.
 - **Inspeccionar** piezas: con un clic se ven su nombre, descripción, tamaño y posición.
 - **Sección**: cortar el modelo por un plano X, Y o Z.
+- Botón **Presentación**: vista limpia del dron, sin cotas ni rejilla.
 - Mostrar u ocultar el tepe, el barrido de las hélices y la caja envolvente, poner el fuselaje transparente o hacer girar las hélices.
 - Descargar el modelo de la configuración activa en GLB o STL, o una captura PNG.
 

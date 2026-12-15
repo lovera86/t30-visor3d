@@ -1,8 +1,8 @@
-# Visor 3D · Hexacóptero agrícola base Agras T30 (custom)
+# Visor 3D · Dron agrícola portatepes (base DJI Agras T50, custom)
 
-Modelo 3D paramétrico y visor web para revisar el diseño, las cotas y las medidas del dron agrícola customizado, en sus tres configuraciones.
+Modelo 3D paramétrico y visor web del dron customizado a partir del Agras T50, con tres configuraciones, para revisar el diseño, las cotas y las medidas. En lugar de tren de aterrizaje lleva **soportes verticales para transportar tepes de sedum de 500 × 500 mm**.
 
-**Visor en línea:** `https://<usuario>.github.io/<repositorio>/` (cuando GitHub Pages esté activado, ver abajo)
+**Visor en línea:** https://lovera86.github.io/t30-visor3d/ (cuando GitHub Pages esté activado, ver abajo)
 
 ![Vista isométrica, configuración A](docs/captura_A.png)
 
@@ -14,55 +14,66 @@ Modelo 3D paramétrico y visor web para revisar el diseño, las cotas y las medi
 | B | Brazos desplegados, palas plegadas | 2.030 × 1.866 × 790 |
 | C | Brazos plegados (transporte) | 1.170 × 670 × 857 |
 
-El visor compara en vivo estas medidas con la envolvente real del modelo 3D (tolerancia ±5 mm). Referencia de serie: [ficha oficial DJI Agras T30](https://ag.dji.com/es/t30/specs).
+El visor compara en vivo estas medidas con la envolvente real del modelo 3D, con una tolerancia de ±5 mm. Las tres cuadran con un margen de 2 mm o menos.
+
+## Customización: soportes portatepes (sustituyen al tren)
+
+| Elemento | Valor | Condición |
+|---|---|---|
+| Barriga (base inferior) | 857 × 670 mm | base propuesta por el proyecto |
+| Patín | 800 mm | menor que 857 ✓ |
+| Vía (entre ejes de patines) | 600 mm (630 por fuera) | menor que 670 ✓ |
+| Ángulo de las patas respecto a la barriga | 90° | patas verticales ✓ |
+| Hueco libre entre patines | 570 mm | tepe de 500 + 35 mm por lado ✓ |
+| Bandeja portatepes | 530 × 530 mm, con borde de 20 mm | sobre 2 travesaños |
+| Altura de soporte (suelo → barriga) | 250 mm | |
+| Holgura tepe → barriga | 120 mm | con un tepe de 80 mm de espesor |
+| Distancia del disco de hélice a la barriga | 255 mm | los soportes quedan fuera del flujo de los rotores ✓ |
+
+Todo el conjunto (patas, patines, bandeja y tepe) queda dentro de la proyección en planta de la barriga.
+
+## Supuestos pendientes de confirmar
+
+- **Hélice de 38" (Ø965), coaxial, 2 por brazo.** El T50 de serie lleva 54" (Ø1.375), pero con 54" no se pueden cumplir a la vez las envolventes A y B. Con la hélice de 38", la diagonal entre ejes es de 2.558 mm, frente a los 2.200 del T50 de serie.
+- **Barriga de 857 mm de largo por 670 mm de ancho.**
+- **Plegado de transporte con los brazos girados a vertical**, motores arriba (857 mm).
+- **Tepe de 80 mm de espesor.**
+- Fuselaje, góndolas y difusores son geometría esquemática inspirada en el T50. Referencia de serie: [ficha oficial DJI Agras T50](https://ag.dji.com/t50/specs).
 
 ## Qué se puede hacer en el visor
 
-- Cambiar entre las configuraciones A, B y C (teclas `1` `2` `3`, o `#config=B` en la URL para compartir una configuración concreta).
-- Ver las cotas generales (largo, ancho, alto) y las de detalle (fuselaje, tren, distancia libre al suelo, distancias entre ejes de rotores, Ø de hélice).
-- Vistas isométrica, alzado, perfil, planta y trasera, en perspectiva u ortográfica.
-- **Medir** entre dos puntos cualesquiera del modelo (tecla `M`), con ajuste a vértice y desglose ΔX ΔY ΔZ.
-- **Inspeccionar** piezas: clic en una pieza para ver su nombre, descripción, tamaño y posición.
+- Cambiar entre las configuraciones A, B y C con las teclas `1` `2` `3`. También se puede abrir una concreta con `#config=B` en la URL.
+- Ver las cotas generales y las de detalle: barriga, patín, vía, soporte a 90°, tepe, holgura, ejes de rotores, diagonal, separación hélice–barriga y Ø de la hélice.
+- Cambiar de vista (isométrica, alzado, perfil, planta y trasera), en perspectiva u ortográfica.
+- **Medir** entre dos puntos del modelo (tecla `M`), con ajuste a vértice y desglose ΔX ΔY ΔZ.
+- **Inspeccionar** piezas: con un clic se ven su nombre, descripción, tamaño y posición.
 - **Sección**: cortar el modelo por un plano X, Y o Z.
-- Lectura de coordenadas bajo el cursor, caja envolvente, barrido de hélices, fuselaje transparente y giro de hélices.
-- Descargar el modelo de la configuración activa en GLB o STL y una captura PNG.
+- Mostrar u ocultar el tepe, el barrido de las hélices y la caja envolvente, poner el fuselaje transparente o hacer girar las hélices.
+- Descargar el modelo de la configuración activa en GLB o STL, o una captura PNG.
 
 ## Publicarlo en GitHub Pages
 
-1. Sube el contenido de esta carpeta a la raíz de un repositorio (rama `main`).
-2. En el repositorio: **Settings → Pages → Build and deployment → Source: Deploy from a branch**, rama `main`, carpeta `/ (root)`.
-3. En uno o dos minutos el visor queda en `https://<usuario>.github.io/<repositorio>/`.
-
-El visor no necesita compilar nada ni depende de CDNs: three.js va incluido en `vendor/`. GitHub también muestra los `.stl` de `modelo/` en su propio visor 3D al abrirlos en el repositorio.
+En el repositorio, ve a **Settings → Pages → Build and deployment → Source: Deploy from a branch** y elige la rama `main` y la carpeta `/ (root)`. En uno o dos minutos el visor queda publicado en la dirección de arriba. No hay que compilar nada: three.js va incluido en `vendor/`. Además, los `.stl` de `modelo/` se pueden ver en 3D directamente en GitHub.
 
 ## Verlo en local
-
-Los módulos de JavaScript no funcionan abriendo `index.html` con doble clic. Arranca un servidor en esta carpeta:
 
 ```
 python -m http.server 8000
 ```
 
-y abre <http://localhost:8000>.
+y abre <http://localhost:8000>. Si abres `index.html` con doble clic no funciona, porque usa módulos de JavaScript.
 
 ## Estructura
 
 ```
 index.html            visor
 css/visor.css         estilos
-js/modelo.js          modelo paramétrico (todas las medidas y posiciones)
+js/modelo.js          modelo paramétrico (objeto P: todas las medidas)
 js/main.js            escena, cotas, medición, sección y exportación
-modelo/               T30_custom_config_{A,B,C}.glb / .stl  (exportados del visor)
-planos/               planos 2D Rev. A: PDF A3 (3 hojas) y DXF 1:1 por configuración
+modelo/               T50_custom_config_{A,B,C}.glb / .stl (exportados del visor)
 vendor/three/         three.js r187 (licencia MIT)
 ```
 
-## Convenciones y supuestos
+Convenciones: milímetros; X = largo (proa +X), Y = ancho, Z = altura; origen en el centro a nivel del suelo. El GLB va en metros con Y arriba (glTF) y el STL en milímetros con Z arriba, listo para FreeCAD. El STL y el GLB no incluyen los discos de barrido, así que en la configuración A miden menos que la envolvente.
 
-- Unidades: milímetros. Ejes de plano: X = largo (proa hacia +X), Y = ancho, Z = altura; origen en el centro del dron a nivel del suelo.
-- GLB en metros con Y arriba (estándar glTF). STL en milímetros con Z arriba, listo para importar en FreeCAD.
-- Hexacóptero con hélice Ø965 mm (38"). Rotores M1–M6 en (±946,5, ±504) y (0, ±860) mm, que cuadran la envolvente y la distancia máxima entre ejes de 2.145 mm de la ficha oficial. Son los mismos supuestos que los planos 2D.
-- En la configuración A la envolvente de 2.858 × 2.685 la marca el disco barrido por las hélices; el STL y el GLB llevan las palas en posición fija, sin el disco.
-- Fuselaje, depósito, tren de aterrizaje y brazos son geometría esquemática de diseño, pendiente de detallar.
-
-Para cambiar el diseño, edita los parámetros de `js/modelo.js` (objeto `P`) y recarga: cotas, comprobación de medidas y exportaciones se recalculan solas.
+Para cambiar el diseño, edita `P` en `js/modelo.js` y recarga la página: cotas, comprobación y exportaciones se recalculan solas.

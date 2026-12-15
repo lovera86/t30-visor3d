@@ -114,23 +114,31 @@ function crearConfig(id) {
   cota(gp, [hi.x, lo.y, hi.z], [hi.x, hi.y, hi.z], [1, 0, 0], 220, `Ancho ${fmt(W)} mm`);
   cota(gp, [hi.x, lo.y, 0], [hi.x, lo.y, hi.z], [1, -1, 0], 200, `Alto ${fmt(H)} mm`);
   // detalle
-  cota(gd, [-500, -P.patin.y, 0], [500, -P.patin.y, 0], [0, -1, 0], 160, 'Patín 1.000', true);
-  cota(gd, [-500, -P.patin.y, 0], [-500, P.patin.y, 0], [-1, 0, 0], 160, 'Vía tren 640', true);
-  cota(gd, [-420, -300, 0], [-420, -300, 400], [-1, 0, 0], 220, 'Libre al suelo 400', true);
-  cota(gd, [-420, -300, 720], [420, -300, 720], [0, 0, 1], 160, 'Fuselaje 840', true);
-  cota(gd, [-420, -300, 720], [-420, 300, 720], [0, 0, 1], 160, 'Fuselaje 600', true);
+  const B = P.barriga, S = P.soporte, T = P.tepe, zt = P.bandeja.z + P.bandeja.e + T.e;
+  cota(gd, [-B.L / 2, -B.W / 2, B.z], [B.L / 2, -B.W / 2, B.z], [0, -1, 0], 240, `Barriga ${fmt(B.L)}`, true);
+  cota(gd, [-B.L / 2, -B.W / 2, B.z], [-B.L / 2, B.W / 2, B.z], [-1, 0, 0], 240, `Barriga ${fmt(B.W)}`, true);
+  cota(gd, [-S.patin / 2, -S.via / 2, 0], [S.patin / 2, -S.via / 2, 0], [0, -1, 0], 120, `Patín ${fmt(S.patin)}`, true);
+  cota(gd, [-S.patin / 2, -S.via / 2, 0], [-S.patin / 2, S.via / 2, 0], [-1, 0, 0], 120, `Vía ${fmt(S.via)}`, true);
+  cota(gd, [S.patasX, -S.via / 2, 0], [S.patasX, -S.via / 2, B.z], [0, -1, 0], 160, `Soporte ${fmt(B.z)} · 90°`, true);
+  cota(gd, [-T.L / 2, T.W / 2, zt], [T.L / 2, T.W / 2, zt], [0, 0, 1], 40, `Tepe ${fmt(T.L)}`, true);
+  cota(gd, [T.L / 2, -T.W / 2, zt], [T.L / 2, T.W / 2, zt], [0, 0, 1], 40, `Tepe ${fmt(T.W)}`, true);
+  cota(gd, [0, -T.W / 2 + 40, zt], [0, -T.W / 2 + 40, B.z], [0, 1, 0], 0, `Holgura ${fmt(B.z - zt)}`, true);
   if (id !== 'C') {
-    const [m1, m4] = [P.rotores[0], P.rotores[3]];
-    cota(gd, [m4[0], m4[1], 800], [m1[0], m1[1], 800], [0, 0, 1], 120, 'Ejes M1–M4 2.145', true);
-    cota(gd, [0, -860, 800], [0, 860, 800], [0, 0, 1], 260, 'Ejes M2–M5 1.720', true);
-    cota(gd, [946.5, -504, 790], [-946.5, -504, 790], [0, 0, 1], 380, 'Ejes M6–M4 1.893', true);
+    const [m1, m2, m3, m4] = P.rotores;
+    cota(gd, [m2[0], m2[1], 760], [m1[0], m1[1], 760], [0, 1, 0], 0, `Ejes M1–M2 ${fmt(m1[0] - m2[0])}`, true);
+    cota(gd, [m4[0], m4[1], 760], [m1[0], m1[1], 760], [1, 0, 0], 0, `Ejes M1–M4 ${fmt(m1[1] - m4[1])}`, true);
+    cota(gd, [m3[0], m3[1], 760], [m1[0], m1[1], 760], [0, 0, 1], 0, `Diagonal ${fmt(Math.hypot(m1[0] - m3[0], m1[1] - m3[1]))}`, true);
+    // separación entre el disco de la hélice y la esquina de la barriga
+    const ex = B.L / 2, ey = B.W / 2, dx = m1[0] - ex, dy = m1[1] - ey, dd = Math.hypot(dx, dy), k = (dd - P.helice / 2) / dd;
+    cota(gd, [ex, ey, P.zPalaInf], [ex + dx * k, ey + dy * k, P.zPalaInf], [0, 0, 1], 0, `Hélice–barriga ${fmt(dd - P.helice / 2)}`, true);
   }
   if (id === 'A') {
-    const [x, y] = P.rotores[5];
-    cota(gd, [x - P.helice / 2, y, 790], [x + P.helice / 2, y, 790], [0, -1, 0], 0, 'Ø965 (38")', true);
+    const [x, y] = P.rotores[3];
+    cota(gd, [x - P.helice / 2, y, P.zPalaSup], [x + P.helice / 2, y, P.zPalaSup], [0, -1, 0], 0, 'Ø965 (38")', true);
   }
   if (id === 'C') {
-    cota(gd, [530, -215, 857], [530, 215, 857], [0, 0, 1], 120, 'Ejes brazos 430', true);
+    cota(gd, [530, -280, 857], [530, 280, 857], [0, 0, 1], 120, 'Ejes brazos 560', true);
+    cota(gd, [-530, -280, 857], [530, -280, 857], [0, 0, 1], 120, 'Ejes brazos 1.060', true);
   }
   gp.visible = gd.visible = false;
   scene.add(gp, gd);
@@ -160,11 +168,11 @@ function aplicarVisibilidad() {
   }
   rejilla.visible = chk('#v-rejilla');
   ejes.visible = chk('#v-ejes');
-  modelos[estado.cfg].traverse((o) => { if (o.userData.esDisco) o.visible = chk('#v-disco'); });
+  modelos[estado.cfg].traverse((o) => { if (o.userData.esDisco) o.visible = chk('#v-disco'); if (o.userData.esCarga) o.visible = chk('#v-tepe'); });
   MATERIALES.deposito.opacity = chk('#v-transp') ? 0.35 : 0.85;
-  MATERIALES.carcasa.transparent = chk('#v-transp');
-  MATERIALES.carcasa.opacity = chk('#v-transp') ? 0.35 : 1;
-  MATERIALES.carcasa.depthWrite = !chk('#v-transp');
+  for (const m of [MATERIALES.gris, MATERIALES.negro]) {
+    m.transparent = chk('#v-transp'); m.opacity = chk('#v-transp') ? 0.35 : 1; m.depthWrite = !chk('#v-transp');
+  }
   // las etiquetas CSS2D siguen la visibilidad del padre
   scene.traverse((o) => { if (o.isCSS2DObject) { let v = true, p = o; while (p) { v = v && p.visible; p = p.parent; } o.element.style.display = v ? '' : 'none'; } });
 }
@@ -188,7 +196,7 @@ function setConfig(id) {
   limpiarSeleccion(); borrarMedidas();
   aplicarVisibilidad(); pintarFicha(); actualizarSeccionRango();
   history.replaceState(null, '', `#config=${id}`);
-  $('#archivos').innerHTML = `Archivos config ${id}: <a href="modelo/T30_custom_config_${id}.glb" download>GLB</a> · <a href="modelo/T30_custom_config_${id}.stl" download>STL</a> · <a href="planos/T30_custom_config_${id}.dxf" download>DXF 2D</a>`;
+  $('#archivos').innerHTML = `Archivos config ${id}: <a href="modelo/T50_custom_config_${id}.glb" download>GLB</a> · <a href="modelo/T50_custom_config_${id}.stl" download>STL</a>`;
 }
 
 document.querySelectorAll('[data-cfg]').forEach((b) => b.addEventListener('click', () => setConfig(b.dataset.cfg)));
@@ -388,7 +396,7 @@ function copiaSolida(id) {
   return c;
 }
 export function exportarGLB(id) {
-  const raiz = new THREE.Group(); raiz.name = `T30_custom_${id}`;
+  const raiz = new THREE.Group(); raiz.name = `T50_custom_${id}`;
   const m = copiaSolida(id); m.scale.setScalar(0.001); raiz.add(m); // glTF en metros
   return new Promise((ok, ko) => new GLTFExporter().parse(raiz, (r) => ok(new Blob([r], { type: 'model/gltf-binary' })), ko, { binary: true }));
 }
@@ -397,10 +405,10 @@ export function exportarSTL(id) {
   const dv = new STLExporter().parse(m, { binary: true });
   return new Blob([dv], { type: 'model/stl' });
 }
-$('#e-glb').addEventListener('click', async () => descargar(await exportarGLB(estado.cfg), `T30_custom_config_${estado.cfg}.glb`));
-$('#e-stl').addEventListener('click', () => descargar(exportarSTL(estado.cfg), `T30_custom_config_${estado.cfg}.stl`));
-$('#e-png').addEventListener('click', () => { renderer.render(scene, camera); renderer.domElement.toBlob((b) => descargar(b, `T30_custom_config_${estado.cfg}.png`)); });
-window.T30 = { exportarGLB, exportarSTL, setConfig, vista, envs };
+$('#e-glb').addEventListener('click', async () => descargar(await exportarGLB(estado.cfg), `T50_custom_config_${estado.cfg}.glb`));
+$('#e-stl').addEventListener('click', () => descargar(exportarSTL(estado.cfg), `T50_custom_config_${estado.cfg}.stl`));
+$('#e-png').addEventListener('click', () => { renderer.render(scene, camera); renderer.domElement.toBlob((b) => descargar(b, `T50_custom_config_${estado.cfg}.png`)); });
+window.T50 = { exportarGLB, exportarSTL, setConfig, vista, envs };
 
 $('#panel-toggle').addEventListener('click', () => { document.body.classList.toggle('panel-oculto'); setTimeout(tamano, 220); });
 

@@ -36,7 +36,7 @@ const scene = new THREE.Scene();
 const fondo = (() => {
   const c = document.createElement('canvas'); c.width = c.height = 512;
   const g = c.getContext('2d'), grd = g.createRadialGradient(256, 200, 20, 256, 300, 420);
-  grd.addColorStop(0, '#ffffff'); grd.addColorStop(0.55, '#eceef1'); grd.addColorStop(1, '#c9ced5');
+  grd.addColorStop(0, '#4a4d52'); grd.addColorStop(0.55, '#33363a'); grd.addColorStop(1, '#1c1e21');
   g.fillStyle = grd; g.fillRect(0, 0, 512, 512);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 })();
@@ -71,13 +71,13 @@ Object.assign(sol.shadow.camera, { left: -2500, right: 2500, top: 2500, bottom: 
 scene.add(sol);
 const relleno = new THREE.DirectionalLight(0xdfe8ff, 0.8); relleno.position.copy(V(-3000, 2500, 2000)); scene.add(relleno);
 
-const suelo = new THREE.Mesh(new THREE.PlaneGeometry(20000, 20000), new THREE.ShadowMaterial({ opacity: 0.22 }));
+const suelo = new THREE.Mesh(new THREE.PlaneGeometry(20000, 20000), new THREE.ShadowMaterial({ opacity: 0.45 }));
 suelo.rotation.x = -Math.PI / 2; suelo.receiveShadow = true;
 scene.add(suelo);
 
 const rejilla = new THREE.Group();
-const g1 = new THREE.GridHelper(8000, 80, 0xc4cad3, 0xdde1e7); // 100 mm
-const g2 = new THREE.GridHelper(8000, 8, 0x8e99a8, 0x8e99a8);   // 1 m
+const g1 = new THREE.GridHelper(8000, 80, 0x50555c, 0x44484e); // 100 mm
+const g2 = new THREE.GridHelper(8000, 8, 0x6c737d, 0x6c737d);   // 1 m
 g1.position.y = 0.5; g2.position.y = 1;
 rejilla.add(g1, g2);
 scene.add(rejilla);
@@ -136,14 +136,14 @@ const CFG_NOMBRES = { A: 'Brazos y palas desplegados', B: 'Brazos desplegados, p
 const R_SERIE = { M1: [712.5, -855], M2: [712.5, 855], M3: [-712.5, 822.5], M4: [-712.5, -822.5] };
 const MODELOS = {
   serie: {
-    nombre: 'T50 original (manual DJI)', corto: 'T50 original', tipo: 'glb',
+    nombre: 'T50 original (manual DJI)', corto: 'Original', tipo: 'glb',
     ruta: (c) => globalThis.T50_GLB?.serie?.[c] || `modelo/serie/T50_serie_config_${c}.glb`,
     dims: { A: [2800, 3085, 820], B: [1590, 1900, 820], C: [1115, 750, 900] },
     nota: 'Agras T50 de serie modelado en Blender a partir del manual de usuario v1.0 (p. 11 despiece, p. 39 cotas). Envolventes = ficha oficial DJI. Detalles finos (mangueras, cables, facetas del morro) simplificados; ángulo exacto de las bisagras del plegado C estimado.',
     cotasDetalle: (g, id) => cotasSerie(g, id, true),
   },
   mod: {
-    nombre: 'T50 con modificaciones (portatepes)', corto: 'T50 modificado', tipo: 'glb',
+    nombre: 'T50 con modificaciones (portatepes)', corto: 'Portatepes', tipo: 'glb',
     ruta: (c) => globalThis.T50_GLB?.mod?.[c] || `modelo/mod/T50_mod_config_${c}.glb`,
     dims: { A: [2800, 3085, 820], B: [1590, 1900, 820], C: [1115, 750, 900] },
     nota: 'T50 de serie sin tren de aterrizaje y con soportes portatepes verticales (90°) de tubo de aluminio Ø30: patín 800, vía 600, dentro de la huella de la barriga 857 × 670. Bandeja perforada 530 × 530 y tepe de sedum 500 × 500 × 80. Holgura mínima: 19 mm entre el tepe (z 120) y las bombas (z 139). Radar trasero reubicado bajo la batería.',
@@ -156,7 +156,7 @@ const MODELOS = {
     cotasDetalle: cotasCustom,
   },
   mod39: {
-    nombre: 'T50 modificado · medidas del proyecto (hélices 39")', corto: 'T50 mod 39"', tipo: 'glb',
+    nombre: 'T50 modificado · medidas del proyecto (hélices 39")', corto: 'Proyecto', tipo: 'glb',
     ruta: (c) => globalThis.T50_GLB?.mod39?.[c] || `modelo/mod39/T50_mod39_config_${c}.glb`,
     dims: { A: [2858, 2685, 790], B: [2030, 1866, 790], C: [1170, 670, 857] },
     nota: 'Variante del modelo 2 ajustada a las envolventes del proyecto. Para cumplirlas: brazos más largos (rotores en x ±929, y ±842,5 delante y ±810 detrás) y hélices de Ø1.000 (≈39") en lugar de 54"; depósito y tapa 30 mm más bajos (alto 790). En C los brazos se cruzarían 9 mm: se resuelve con rótulas de plegado en L supuestas (no del T50 real). Mismos soportes portatepes y tepe; holgura tepe–bombas 19 mm.',
@@ -367,22 +367,12 @@ function aplicarVisibilidad() {
 
 function pintarFicha() {
   const id = estado.cfg, def = MODELOS[estado.mod], dims = def.dims[id], e = envs[actual()];
-  const fila = (n, nom, mod) => {
-    const d = mod - nom, ok = Math.abs(d) <= 5;
-    return `<tr><td>${n}</td><td>${fmt(nom)}</td><td>${fmt(mod, 1)}</td><td class="${ok ? 'ok' : 'ko'}">${ok ? '✓' : '⚠'} ${d >= 0 ? '+' : ''}${fmt(d, 1)}</td></tr>`;
-  };
-  $('#ficha').innerHTML = `<table><thead><tr><th></th><th>${estado.mod === 'mod39' ? 'Proyecto' : 'Oficial'}</th><th>Modelo 3D</th><th>Δ</th></tr></thead><tbody>
-    ${fila('Largo', dims[0], e.L)}${fila('Ancho', dims[1], e.W)}${fila('Alto', dims[2], e.H)}</tbody></table>
-    <p class="nota">Medidas en mm. Tolerancia de comprobación ±5 mm.</p>`;
-  $('#titulo-cfg').textContent = `${def.nombre} · Config ${id} · ${CFG_NOMBRES[id]}`;
-  $('#nota-modelo').textContent = def.nota;
-  document.querySelectorAll('[data-cfg]').forEach((b) => {
-    b.classList.toggle('activo', b.dataset.cfg === id);
-    const d = def.dims[b.dataset.cfg]; b.querySelector('small').textContent = `${fmt(d[0])} × ${fmt(d[1])} × ${fmt(d[2])} mm`;
-  });
+  const ok = [e.L, e.W, e.H].every((v, i) => Math.abs(v - dims[i]) <= 5);
+  $('#ficha').innerHTML = `<table><tr><td>L × An × Al</td><td class="v">${fmt(dims[0])} × ${fmt(dims[1])} × ${fmt(dims[2])}</td><td class="${ok ? 'ok' : 'ko'}" title="Modelo 3D frente a medida ${estado.mod === 'mod39' ? 'del proyecto' : 'oficial'} (±5 mm)">${ok ? '✓' : '⚠'}</td></tr></table>`;
+  $('#titulo-cfg').textContent = `${def.corto} · ${id}`;
+  document.querySelectorAll('[data-cfg]').forEach((b) => b.classList.toggle('activo', b.dataset.cfg === id));
   document.querySelectorAll('[data-mod]').forEach((b) => b.classList.toggle('activo', b.dataset.mod === estado.mod));
   document.querySelectorAll('.solo-custom').forEach((el) => { el.style.display = /^mod/.test(estado.mod) ? '' : 'none'; });
-  document.querySelectorAll('.solo-proc').forEach((el) => { el.style.display = MODELOS[estado.mod].tipo === 'proc' ? '' : 'none'; });
 }
 
 const cargas = {};
@@ -483,7 +473,7 @@ function pick(ev) {
 
 function limpiarSeleccion() {
   if (seleccion) { seleccion.material = seleccion.userData.matOrig; seleccion = null; }
-  $('#pieza').innerHTML = '<p class="nota">Haz clic en una pieza para ver su nombre y medidas.</p>';
+  $('#pieza').innerHTML = '';
 }
 function seleccionar(m) {
   limpiarSeleccion();
@@ -498,8 +488,7 @@ function mostrarPieza(m) {
   const b = new THREE.Box3().setFromObject(m, true);
   const s = b.getSize(new THREE.Vector3()), c = fromThree(b.getCenter(new THREE.Vector3()));
   $('#pieza').innerHTML = `<h4>${m.userData.nombre}</h4><p class="grupo">${m.userData.grupo}</p>
-    ${m.userData.info ? `<p>${m.userData.info}</p>` : ''}
-    <table><tr><td>Caja X×Y×Z</td><td>${fmt(s.x)} × ${fmt(s.z)} × ${fmt(s.y)} mm</td></tr>
+    <table><tr><td>Caja</td><td>${fmt(s.x)} × ${fmt(s.z)} × ${fmt(s.y)} mm</td></tr>
     <tr><td>Centro</td><td>${fmt(c.x)}, ${fmt(c.y)}, ${fmt(c.z)}</td></tr></table>`;
 }
 
@@ -523,23 +512,23 @@ function ajustarVertice(h) {
 }
 function medir(h) {
   const p = ajustarVertice(h);
-  if (!puntoA) { puntoA = { p, m: puntoMarcador(p) }; $('#m-estado').textContent = 'Marca el segundo punto…'; return; }
+  if (!puntoA) { puntoA = { p, m: puntoMarcador(p) }; $('#m-estado').textContent = 'Segundo punto'; return; }
   const a = puntoA.p, b = p; puntoMarcador(b);
   const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), matMed); l.computeLineDistances(); l.renderOrder = 12;
   medidas.add(l);
   const A = fromThree(a), B = fromThree(b), d = a.distanceTo(b);
   const lab = etiqueta(`${fmt(d, 1)} mm`, 'cota-label medida'); lab.position.copy(a).add(b).multiplyScalar(0.5); medidas.add(lab);
   lista.push({ d, dx: B.x - A.x, dy: B.y - A.y, dz: B.z - A.z });
-  puntoA = null; $('#m-estado').textContent = 'Marca el primer punto.';
+  puntoA = null; $('#m-estado').textContent = 'Primer punto';
   pintarMedidas();
 }
 function pintarMedidas() {
-  $('#m-lista').innerHTML = lista.map((m, i) => `<li><b>#${i + 1} ${fmt(m.d, 1)} mm</b><span>ΔX ${fmt(m.dx, 1)} · ΔY ${fmt(m.dy, 1)} · ΔZ ${fmt(m.dz, 1)}</span></li>`).join('') || '<li class="nota">Sin medidas.</li>';
+  $('#m-lista').innerHTML = lista.map((m, i) => `<li><b>#${i + 1} ${fmt(m.d, 1)} mm</b><span>ΔX ${fmt(m.dx, 1)} · ΔY ${fmt(m.dy, 1)} · ΔZ ${fmt(m.dz, 1)}</span></li>`).join('') || '';
 }
 function borrarMedidas() {
   medidas.children.slice().forEach((o) => { medidas.remove(o); if (o.isCSS2DObject) o.element.remove(); });
   lista.length = 0; puntoA = null; pintarMedidas();
-  $('#m-estado').textContent = estado.modo === 'medir' ? 'Marca el primer punto.' : '';
+  $('#m-estado').textContent = estado.modo === 'medir' ? 'Primer punto' : '';
 }
 $('#m-borrar').addEventListener('click', borrarMedidas);
 
@@ -547,7 +536,7 @@ function setModo(m) {
   estado.modo = m; puntoA = null;
   document.querySelectorAll('[data-modo]').forEach((b) => b.classList.toggle('activo', b.dataset.modo === m));
   vp.classList.toggle('midiendo', m === 'medir');
-  $('#m-estado').textContent = m === 'medir' ? 'Marca el primer punto.' : '';
+  $('#m-estado').textContent = m === 'medir' ? 'Primer punto' : '';
 }
 document.querySelectorAll('[data-modo]').forEach((b) => b.addEventListener('click', () => setModo(b.dataset.modo)));
 
@@ -564,10 +553,10 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   if (h) {
     const c = fromThree(estado.modo === 'medir' ? ajustarVertice(h) : h.point);
     $('#coords').textContent = `${h.object.userData.nombre} · X ${fmt(c.x)}  Y ${fmt(c.y)}  Z ${fmt(c.z)} mm`;
-  } else $('#coords').textContent = 'Arrastra para girar · botón derecho para desplazar · rueda para zoom';
+  } else $('#coords').textContent = '';
 });
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { if (puntoA) { medidas.remove(puntoA.m); puntoA = null; $('#m-estado').textContent = 'Marca el primer punto.'; } else limpiarSeleccion(); }
+  if (e.key === 'Escape') { if (puntoA) { medidas.remove(puntoA.m); puntoA = null; $('#m-estado').textContent = 'Primer punto'; } else limpiarSeleccion(); }
   if (e.target.tagName === 'INPUT') return;
   if (e.key === 'm' || e.key === 'M') setModo(estado.modo === 'medir' ? 'inspeccionar' : 'medir');
   if (['1', '2', '3'].includes(e.key)) setConfig('ABC'[+e.key - 1]);
@@ -591,7 +580,7 @@ function aplicarSeccion() {
   seccionPlano.normal.copy(NORMALES[eje]); seccionPlano.constant = v;
   const planes = on ? [seccionPlano] : [];
   [...new Set([...Object.values(MATERIALES), ...Object.values(materiales).flat(), matSel])].forEach((m) => { m.clippingPlanes = planes; m.clipShadows = true; m.needsUpdate = true; });
-  $('#s-valor').textContent = `${eje.toUpperCase()} ≤ ${fmt(v)} mm`;
+  $('#s-valor').textContent = `≤ ${fmt(v)} mm`;
 }
 $('#s-activa').addEventListener('change', aplicarSeccion);
 $('#s-eje').addEventListener('change', actualizarSeccionRango);

@@ -46,7 +46,7 @@ HINGE = {'M1': (480.0, 0.0, 610.0), 'M4': (-480.0, 0.0, 610.0),
          'M3': (-283.0, 263.0, 565.0), 'M5': (-283.0, -263.0, 565.0)}
 SPIN = {'M1': 1, 'M2': -1, 'M3': 1, 'M4': -1, 'M5': 1, 'M6': -1}
 ZM = 610.0             # base del motor
-R_MOT = 72.0           # radio exterior del motor (Ø144): B = 2 × (946.5 + 72) ≈ 2037 / 2 × (860 + 72) = 1864
+R_MOT = 70.5           # radio exterior del motor (Ø141): B = 2 × (946.5 + 70.5) = 2034 / 2 × (860 + 70.5) = 1861 (ficha 2030 × 1866)
 SPRAY = ('M2', 'M3', 'M5', 'M6')     # 4 aspersores × 4 boquillas = 16 boquillas
 FOLD_UP, FOLD_DOWN = None, math.radians(-20)   # inclinación en plegado C de M3/M5 (se ajusta a 857) y M2/M6
 
@@ -109,7 +109,7 @@ def build_fuselaje():
         else:
             sy = 1 if hy > 0 else -1
             box(f'Soporte bisagra {nm}', (hx, sy * (BW - 10 + abs(hy)) / 2, hz - 10), (70, abs(hy) - BW + 50, 60), D, c, bev=8)
-            vcyl(f'Bisagra {nm}', hx, hy, hz - 45, hz + 45, 76, G, c, segs=40, bev=6)
+            vcyl(f'Bisagra {nm}', hx, hy, hz - 32, hz + 45, 76, G, c, segs=40, bev=6)
             box(f'Seguro del brazo {nm}', (hx + (25 if hx > 0 else -25), hy + sy * 30, hz + 30), (40, 30, 18), 'Amarillo señal', c, bev=4)
     # Antenas OcuSync (20) bajo la barriga, a ambos lados
     for k, sy in enumerate((1, -1)):
@@ -146,16 +146,16 @@ def build_deposito():
 def build_tren():
     clear_coll(PFX + 'tren'); c = coll(PFX + 'tren')
     T = 'Gris oscuro'
-    prof = [(300, 240, 330), (322, 255, 210), (352, 272, 70), (318, 280, 25), (220, 280, 25), (-200, 280, 25),
-            (-300, 280, 25), (-332, 272, 70), (-305, 255, 210), (-285, 240, 330)]
+    prof = [(300, 240, 330), (322, 255, 210), (352, 268, 70), (318, 272, 25), (220, 272, 25), (-80, 272, 25),
+            (-185, 272, 25), (-217, 268, 70), (-195, 255, 210), (-175, 240, 330)]
     for nm, sy in (('izquierdo', 1), ('derecho', -1)):
         tube_path(f'Tren de aterrizaje {nm}', [(x, sy * y, z) for x, y, z in prof], 34, T, c)
-        for k, x in enumerate((265, -255)):
-            cyl_between(f'Taco de goma {nm} {k + 1}', (x - 45, sy * 280, 25), (x + 45, sy * 280, 25), 50, 'Goma negra', c, segs=32, bev=6)
-        for x in (300, -285):
+        for k, x in enumerate((265, -130)):
+            cyl_between(f'Taco de goma {nm} {k + 1}', (x - 45, sy * 272, 25), (x + 45, sy * 272, 25), 50, 'Goma negra', c, segs=32, bev=6)
+        for x in (300, -175):
             box(f'Abrazadera del tren {nm} {x}', (x, sy * 238, ZB - 12), (60, 56, 30), 'Negro satinado', c, bev=6)
     cyl_between('Travesaño delantero del tren', (338, -262, 130), (338, 262, 130), 26, T, c)
-    cyl_between('Travesaño trasero del tren', (-318, -262, 130), (-318, 262, 130), 26, T, c)
+    cyl_between('Travesaño trasero del tren', (-205, -262, 130), (-205, 262, 130), 26, T, c)
     return c
 
 # ------------------------------------------------------------------ soportes portatepes (sustituyen al tren)
@@ -284,7 +284,10 @@ def build_rotor(nm, cfg, cb, cm, ch, ca):
                 bx, by = ex - u.y * 22 * s, ey + u.x * 22 * s
                 vcyl(f'Boquilla {nm} {k + 1} {j + 1}', bx, by, zbar - 52, zbar - 22, 18, 'Gris oscuro', ca, segs=16, bev=2)
                 vcyl(f'Punta boquilla {nm} {k + 1} {j + 1}', bx, by, zbar - 58, zbar - 52, 12, 'Amarillo señal', ca, segs=16)
-        cyl_between(f'Manguera {nm}', (hx, hy, hz - 40), (*P(100), za - 40), 12, 'Manguera turquesa', ca, segs=12)
+        sgn = 1 if hy > 0 else -1
+        nx, ny = -u.y, u.x
+        if nx * 0 + ny * sgn < 0: nx, ny = -nx, -ny
+        cyl_between(f'Manguera {nm}', (hx - u.x * 60 + nx * 34, hy - u.y * 60 + ny * 34, hz - 5), (*P(100), za - 40), 12, 'Manguera turquesa', ca, segs=12)
     return new_objs(before)
 
 def fold_matrix(nm, tilt):

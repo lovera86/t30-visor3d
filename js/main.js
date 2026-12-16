@@ -170,8 +170,8 @@ function cotasSerie(gd, id, tren = true) {
   cota(gd, [495, -245, 785], [495, 245, 785], [1, 0, 0], 160, 'Fuselaje 490', true);
   cota(gd, [-125, -205, 230], [268, -205, 230], [0, -1, 0], 0, 'Depósito 393', true);
   if (tren) {
-    cota(gd, [-480, -290, 0], [427, -290, 0], [0, -1, 0], 260, 'Tren largo 907', true);
-    cota(gd, [427, -290, 0], [427, 290, 0], [1, 0, 0], 200, 'Vía tren 580 (ejes)', true);
+    cota(gd, [-435, -290, 0], [375, -290, 0], [0, -1, 0], 260, 'Tren largo 810', true);
+    cota(gd, [375, -290, 0], [375, 290, 0], [1, 0, 0], 200, 'Vía tren 580 (ejes)', true);
     cota(gd, [-603 / 2 - 26, 0, 0], [-603 / 2 - 26, 0, 230], [0, 0, 0], 0, 'Fondo depósito 230', true);
     cota(gd, [100, 0, 0], [100, 0, 139], [0, 0, 0], 0, 'Bombas 139', true);
   }

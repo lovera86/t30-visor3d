@@ -319,7 +319,11 @@ def build_fuselaje():
         box(f'Antena OcuSync interna {k + 1}', (-437, sy * 105, 600), (4, 34, 150), G, c, bev=1)
         vcyl(f'Antena D-RTK {k + 1}', -300, sy * 160, 730, 785, 50, G, c, segs=32, bev=6)
         cyl_between(f'Antena OcuSync externa {k + 1}', (160, sy * 120, 300), (160, sy * 120, 462), 14, K, c, segs=16, bev=2)
-    # Radar trasero: con tren va colgado del travesaño trasero (build_tren); sin tren lo coloca el script modificado
+    # Radar trasero (va sujeto al travesaño trasero del tren; sin tren lo coloca el script modificado)
+    if not GEAR:
+        return c
+    cyl_between('Radar trasero', (-372, 0, 168), (-420, 0, 168), 140, K, c, segs=48, bev=6)
+    cyl_between('Cara del radar trasero', (-420, 0, 168), (-424, 0, 168), 110, 'Gris oscuro', c, segs=48)
     return c
 
 def build_deposito():
@@ -347,42 +351,20 @@ def build_deposito():
     return c
 
 def build_tren():
-    """Tren del T50: por lado dos patas casi verticales y un patín de tubo doblado en «M» aplastada:
-    pie delantero y trasero con codo redondeado, joroba trapezoidal entre los pies y puntas levantadas por fuera.
-    Travesaño trasero alto con el radar trasero (cilindro gris claro) colgando por debajo hacia la izquierda."""
     clear_coll(PFX + 'tren'); c = coll(PFX + 'tren')
-    T, K = 'Gris oscuro', 'Negro satinado'
-    YT = 290.0                                   # vía: patín a ±290
-    XF, XR = 275.0, -328.0                       # pies (apoyos) delantero y trasero
-    ZT = 22.0                                    # eje del tubo en el pie (Ø36: cara inferior a 4 mm, el taco apoya en 0)
-    skid = [(XF + 135, 112), (XF + 118, 62), (XF + 72, ZT + 3), (XF, ZT), (XF - 55, ZT + 6), (XF - 105, 70),
-            (XF - 140, 122), (XF - 160, 128), (XR + 180, 128), (XR + 155, 122), (XR + 115, 70), (XR + 60, ZT + 6),
-            (XR, ZT), (XR - 72, ZT + 3), (XR - 118, 62), (XR - 135, 112)]
-    legF = [(345, 462), (343, 300), (322, 120), (XF + 12, ZT + 20)]      # pata delantera, casi vertical
-    legR = [(-300, 478), (-308, 300), (-322, 120), (XR - 6, ZT + 20)]    # pata trasera, algo inclinada hacia atrás
+    T = 'Gris oscuro'
+    prof = [(345, 455), (352, 140), (340, 56), (300, 24), (250, 24), (205, 70), (160, 108), (-200, 108),
+            (-250, 78), (-300, 24), (-355, 24), (-405, 45), (-415, 110), (-300, 470)]
     for nm, sy in (('izquierdo', 1), ('derecho', -1)):
-        tube_path(f'Patín del tren {nm}', [(x, sy * YT, z) for x, z in skid], 36, T, c)
-        tube_path(f'Pata delantera del tren {nm}', [(x, sy * YT, z) for x, z in legF], 34, T, c)
-        tube_path(f'Pata trasera del tren {nm}', [(x, sy * YT, z) for x, z in legR], 34, T, c)
-        for k, x in enumerate((XF, XR)):          # zapata de goma bajo cada pie y racor negro de la unión pata-patín
-            box(f'Taco de goma {nm} {k + 1}', (x, sy * YT, 7), (64, 40, 14), 'Goma negra', c, bev=6)
-            cyl_between(f'Racor del pie {nm} {k + 1}', (x + (12 if k == 0 else -6), sy * YT, ZT + 22), (x + (12 if k == 0 else -6), sy * YT, ZT + 62), 46, K, c, segs=24, bev=4)
-        # racores/abrazaderas negras de plástico al bastidor
-        box(f'Abrazadera delantera {nm}', (345, sy * YT, 462), (62, 58, 44), K, c, bev=6)
-        box(f'Abrazadera trasera {nm}', (-300, sy * YT, 478), (62, 58, 44), K, c, bev=6)
-        cyl_between(f'Brazo del tren delantero {nm}', (345, sy * 190, 470), (345, sy * 268, 470), 30, T, c)
-        cyl_between(f'Brazo del tren trasero {nm}', (-300, sy * 190, 485), (-300, sy * 268, 485), 30, T, c)
-        # racores en T de los travesaños
-        cyl_between(f'Racor del travesaño delantero {nm}', (343, sy * YT, 280), (343, sy * YT, 320), 46, K, c, segs=24, bev=4)
-        cyl_between(f'Racor del travesaño trasero {nm}', (-308, sy * YT, 280), (-308, sy * YT, 320), 46, K, c, segs=24, bev=4)
-    cyl_between('Travesaño delantero del tren', (343, -YT, 300), (343, YT, 300), 28, T, c)
-    cyl_between('Travesaño trasero del tren', (-308, -YT, 300), (-308, YT, 300), 28, T, c)
-    # radar trasero: cilindro gris claro Ø150 × 220, eje horizontal (Y), colgando del travesaño trasero
-    RX, RZ, RY0, RY1 = -308.0, 300.0 - 14 - 32 - 75, 20.0, 240.0
-    for k, y in enumerate((60.0, 200.0)):
-        box(f'Soporte del radar trasero {k + 1}', (RX, y, 300 - 14 - 16), (40, 26, 34), K, c, bev=4)
-    cyl_between('Radar trasero', (RX, RY0, RZ), (RX, RY1 - 12, RZ), 150, 'Gris claro mate', c, segs=48, bev=6)
-    cyl_between('Tapa del radar trasero', (RX, RY1 - 12, RZ), (RX, RY1, RZ), 146, 'Gris oscuro', c, segs=48, bev=3)
+        tube_path(f'Tren de aterrizaje {nm}', [(x, sy * 290, z) for x, z in prof], 36, T, c)
+        for k, x in enumerate((275, -328)):
+            box(f'Taco de goma {nm} {k + 1}', (x, sy * 290, 10), (60, 44, 20), 'Goma negra', c, bev=6)
+        box(f'Abrazadera delantera {nm}', (345, sy * 290, 462), (60, 56, 40), 'Negro satinado', c, bev=6)
+        box(f'Abrazadera trasera {nm}', (-300, sy * 290, 478), (60, 56, 40), 'Negro satinado', c, bev=6)
+        cyl_between(f'Brazo del tren delantero {nm}', (345, sy * 190, 470), (345, sy * 270, 470), 30, T, c)
+        cyl_between(f'Brazo del tren trasero {nm}', (-300, sy * 190, 485), (-300, sy * 270, 485), 30, T, c)
+    cyl_between('Travesaño delantero del tren', (352, -290, 300), (352, 290, 300), 28, T, c)
+    cyl_between('Travesaño trasero del tren', (-408, -290, 168), (-408, 290, 168), 28, T, c)
     return c
 
 # ------------------------------------------------------------------ brazos, motores, hélices, aspersión

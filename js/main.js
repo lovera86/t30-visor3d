@@ -142,60 +142,10 @@ const MODELOS = {
     nota: 'Agras T50 de serie modelado en Blender a partir del manual de usuario v1.0 (p. 11 despiece, p. 39 cotas). Envolventes = ficha oficial DJI. Detalles finos (mangueras, cables, facetas del morro) simplificados; ángulo exacto de las bisagras del plegado C estimado.',
     cotasDetalle: (g, id) => cotasSerie(g, id, true),
   },
-  mod: {
-    nombre: 'T50 con modificaciones (portatepes)', corto: 'Portatepes', tipo: 'glb',
-    ruta: (c) => globalThis.T50_GLB?.mod?.[c] || `modelo/mod/T50_mod_config_${c}.glb`,
-    dims: { A: [2800, 3085, 820], B: [1590, 1900, 820], C: [1115, 750, 900] },
-    nota: 'T50 de serie sin tren de aterrizaje y con soportes portatepes verticales (90°) de tubo de aluminio Ø30: patín 800, vía 600, dentro de la huella de la barriga 857 × 670. Bandeja perforada 530 × 530 y tepe de sedum 500 × 500 × 80. Holgura mínima: 19 mm entre el tepe (z 120) y las bombas (z 139). Radar trasero reubicado bajo la batería.',
-    cotasDetalle: cotasMod,
-  },
-  custom: {
-    nombre: 'T50 portatepes (borrador anterior)', corto: 'Portatepes (borrador)', tipo: 'proc',
-    dims: Object.fromEntries(Object.entries(CONFIGS).map(([k, v]) => [k, v.dims])),
-    nota: 'Borrador previo, procedural y con medidas heredadas (hélice 38"). Se rehará sobre el T50 original.',
-    cotasDetalle: cotasCustom,
-  },
-  mod39: {
-    nombre: 'T50 modificado · medidas del proyecto (hélices 39")', corto: 'Proyecto', tipo: 'glb',
-    ruta: (c) => globalThis.T50_GLB?.mod39?.[c] || `modelo/mod39/T50_mod39_config_${c}.glb`,
-    dims: { A: [2858, 2685, 790], B: [2030, 1866, 790], C: [1170, 670, 857] },
-    nota: 'Variante del modelo 2 ajustada a las envolventes del proyecto. Para cumplirlas: brazos más largos (rotores en x ±929, y ±842,5 delante y ±810 detrás) y hélices de Ø1.000 (≈39") en lugar de 54"; depósito y tapa 30 mm más bajos (alto 790). En C los brazos se cruzarían 9 mm: se resuelve con rótulas de plegado en L supuestas (no del T50 real). Mismos soportes portatepes y tepe; holgura tepe–bombas 19 mm.',
-    cotasDetalle: cotasMod39,
-  },
-  m4: { nombre: 'Modelo 4 (pendiente)', corto: 'Modelo 4', pendiente: true },
 };
 const clave = (m, c) => `${m}:${c}`;
 const loader = new GLTFLoader();
 let cargandoMod = false;
-
-function cotasCustom(gd, id) {
-  const B = P.barriga, S = P.soporte, T = P.tepe, zt = P.bandeja.z + P.bandeja.e + T.e;
-  cota(gd, [-B.L / 2, -B.W / 2, B.z], [B.L / 2, -B.W / 2, B.z], [0, -1, 0], 240, `Barriga ${fmt(B.L)}`, true);
-  cota(gd, [-B.L / 2, -B.W / 2, B.z], [-B.L / 2, B.W / 2, B.z], [-1, 0, 0], 240, `Barriga ${fmt(B.W)}`, true);
-  cota(gd, [-S.patin / 2, -S.via / 2, 0], [S.patin / 2, -S.via / 2, 0], [0, -1, 0], 120, `Patín ${fmt(S.patin)}`, true);
-  cota(gd, [-S.patin / 2, -S.via / 2, 0], [-S.patin / 2, S.via / 2, 0], [-1, 0, 0], 120, `Vía ${fmt(S.via)}`, true);
-  cota(gd, [S.patasX, -S.via / 2, 0], [S.patasX, -S.via / 2, B.z], [0, -1, 0], 160, `Soporte ${fmt(B.z)} · 90°`, true);
-  cota(gd, [-T.L / 2, T.W / 2, zt], [T.L / 2, T.W / 2, zt], [0, 0, 1], 40, `Tepe ${fmt(T.L)}`, true);
-  cota(gd, [T.L / 2, -T.W / 2, zt], [T.L / 2, T.W / 2, zt], [0, 0, 1], 40, `Tepe ${fmt(T.W)}`, true);
-  cota(gd, [0, -T.W / 2 + 40, zt], [0, -T.W / 2 + 40, B.z], [0, 1, 0], 0, `Holgura ${fmt(B.z - zt)}`, true);
-  if (id !== 'C') {
-    const [m1, m2, m3, m4] = P.rotores;
-    cota(gd, [m2[0], m2[1], 760], [m1[0], m1[1], 760], [0, 1, 0], 0, `Ejes M1–M2 ${fmt(m1[0] - m2[0])}`, true);
-    cota(gd, [m4[0], m4[1], 760], [m1[0], m1[1], 760], [1, 0, 0], 0, `Ejes M1–M4 ${fmt(m1[1] - m4[1])}`, true);
-    cota(gd, [m3[0], m3[1], 760], [m1[0], m1[1], 760], [0, 0, 1], 0, `Diagonal ${fmt(Math.hypot(m1[0] - m3[0], m1[1] - m3[1]))}`, true);
-    const ex = B.L / 2, ey = B.W / 2, dx = m1[0] - ex, dy = m1[1] - ey, dd = Math.hypot(dx, dy);
-    const k = (dd - P.helice / 2) / dd;
-    cota(gd, [ex, ey, P.zPalaInf], [ex + dx * k, ey + dy * k, P.zPalaInf], [0, 0, 1], 0, `Hélice–barriga ${fmt(dd - P.helice / 2)}`, true);
-  }
-  if (id === 'A') {
-    const [x, y] = P.rotores[3];
-    cota(gd, [x - P.helice / 2, y, P.zPalaSup], [x + P.helice / 2, y, P.zPalaSup], [0, -1, 0], 0, 'Ø965 (38")', true);
-  }
-  if (id === 'C') {
-    cota(gd, [530, -280, 857], [530, 280, 857], [0, 0, 1], 120, 'Ejes brazos 560', true);
-    cota(gd, [-530, -280, 857], [530, -280, 857], [0, 0, 1], 120, 'Ejes brazos 1.060', true);
-  }
-}
 
 // Cotas del T50 de serie (medidas del manual, p. 39, y del modelo de Blender)
 function cotasSerie(gd, id, tren = true) {
@@ -231,49 +181,6 @@ function cotasSerie(gd, id, tren = true) {
   }
 }
 
-// Cotas del T50 modificado: las del T50 sin tren + soportes portatepes
-function cotasMod(gd, id) {
-  cotasSerie(gd, id, false);
-  cota(gd, [-428.5, -335, 455], [428.5, -335, 455], [0, -1, 0], 120, 'Barriga 857', true);
-  cota(gd, [-428.5, -335, 455], [-428.5, 335, 455], [-1, 0, 0], 120, 'Barriga 670', true);
-  cota(gd, [-400, -300, 0], [400, -300, 0], [0, -1, 0], 140, 'Patín 800', true);
-  cota(gd, [-400, -300, 0], [-400, 300, 0], [-1, 0, 0], 140, 'Vía 600 (ejes)', true);
-  cota(gd, [-220, -300, 0], [340, -300, 0], [0, -1, 0], 60, 'Patas 560', true);
-  cota(gd, [340, -300, 15], [340, -300, 366], [1, 0, 0], 120, 'Pata del. 351 · 90°', true);
-  cota(gd, [-220, -300, 15], [-220, -300, 425], [-1, 0, 0], 120, 'Pata tras. 410 · 90°', true);
-  cota(gd, [-265, 265, 40], [265, 265, 40], [0, 1, 0], 120, 'Bandeja 530', true);
-  cota(gd, [-250, -250, 120], [250, -250, 120], [0, 0, 1], 20, 'Tepe 500', true);
-  cota(gd, [250, -250, 120], [250, 250, 120], [0, 0, 1], 20, 'Tepe 500', true);
-  cota(gd, [0, 0, 0], [0, 0, 120], [0, 0, 0], 0, 'Alto tepe 120', true);
-  cota(gd, [100, 40, 120], [100, 40, 139], [0, 0, 0], 0, 'Holgura bombas 19', true);
-  cota(gd, [-60, 40, 120], [-60, 40, 230], [0, 0, 0], 0, 'Holgura depósito 110', true);
-}
-
-// Cotas del modelo 3 (medidas del proyecto, hélices 39")
-const R_39 = { M1: [929, -842.5], M2: [929, 842.5], M3: [-929, 810], M4: [-929, -810] };
-function cotasMod39(gd, id) {
-  const { M1, M2, M3, M4 } = R_39;
-  if (id !== 'C') {
-    cota(gd, [M1[0], M1[1], 880], [M2[0], M2[1], 880], [1, 0, 0], 0, `Ejes delanteros ${fmt(M2[1] - M1[1])}`, true);
-    cota(gd, [M4[0], M4[1], 880], [M3[0], M3[1], 880], [-1, 0, 0], 0, `Ejes traseros ${fmt(M3[1] - M4[1])}`, true);
-    cota(gd, [M4[0], M4[1], 880], [M1[0], M1[1], 880], [0, -1, 0], 0, `Batalla ${fmt(M1[0] - M4[0])}`, true);
-    cota(gd, [M3[0], M3[1], 900], [M1[0], M1[1], 900], [0, 0, 1], 0, `Diagonal ${fmt(Math.hypot(M1[0] - M3[0], M1[1] - M3[1]))}`, true);
-    cota(gd, [M1[0], M1[1], 363], [M1[0], M1[1], 627], [1, 0, 0], 200, 'Hélices del. 363 / 627', true);
-    cota(gd, [M4[0], M4[1], 458], [M4[0], M4[1], 722], [-1, 0, 0], 200, 'Hélices tras. 458 / 722', true);
-  }
-  if (id === 'A') cota(gd, [M4[0] - 500, M4[1], 740], [M4[0] + 500, M4[1], 740], [0, -1, 0], 0, 'Ø1.000 (≈39")', true);
-  cota(gd, [-428.5, -335, 455], [428.5, -335, 455], [0, -1, 0], 120, 'Barriga 857', true);
-  cota(gd, [-428.5, -335, 455], [-428.5, 335, 455], [-1, 0, 0], 120, 'Barriga 670', true);
-  cota(gd, [-400, -300, 0], [400, -300, 0], [0, -1, 0], 140, 'Patín 800', true);
-  cota(gd, [-400, -300, 0], [-400, 300, 0], [-1, 0, 0], 140, 'Vía 600 (ejes)', true);
-  cota(gd, [-250, -250, 120], [250, -250, 120], [0, 0, 1], 20, 'Tepe 500', true);
-  cota(gd, [100, 40, 120], [100, 40, 139], [0, 0, 0], 0, 'Holgura bombas 19', true);
-  if (id === 'C') {
-    cota(gd, [-508.5, -258.5, 960], [508.5, -258.5, 960], [0, 0, 1], 0, 'Cabezas 1.017', true);
-    cota(gd, [508.5, -258.5, 960], [508.5, 258.5, 960], [0, 0, 1], 0, 'Cabezas 517', true);
-  }
-}
-
 // nombre de grupo a partir del nombre de la pieza del GLB
 function grupoDe(n) {
   const t = n.toLowerCase();
@@ -297,7 +204,7 @@ async function crearConfig(mod, id) {
   let m;
   if (def.tipo === 'glb') {
     m = await cargarGLB(def.ruta(id));
-    cargandoMod = mod === 'mod' || mod === 'mod39';
+    cargandoMod = false;
     m.scale.setScalar(1000); // GLB en metros, visor en mm
     m.traverse((o) => {
       if (!o.isMesh) return;
@@ -368,11 +275,10 @@ function aplicarVisibilidad() {
 function pintarFicha() {
   const id = estado.cfg, def = MODELOS[estado.mod], dims = def.dims[id], e = envs[actual()];
   const ok = [e.L, e.W, e.H].every((v, i) => Math.abs(v - dims[i]) <= 5);
-  $('#ficha').innerHTML = `<table><tr><td>L × An × Al</td><td class="v">${fmt(dims[0])} × ${fmt(dims[1])} × ${fmt(dims[2])}</td><td class="${ok ? 'ok' : 'ko'}" title="Modelo 3D frente a medida ${estado.mod === 'mod39' ? 'del proyecto' : 'oficial'} (±5 mm)">${ok ? '✓' : '⚠'}</td></tr></table>`;
+  $('#ficha').innerHTML = `<table><tr><td>L × An × Al</td><td class="v">${fmt(dims[0])} × ${fmt(dims[1])} × ${fmt(dims[2])}</td><td class="${ok ? 'ok' : 'ko'}" title="Modelo 3D frente a medida oficial (±5 mm)">${ok ? '✓' : '⚠'}</td></tr></table>`;
   $('#titulo-cfg').textContent = `${def.corto} · ${id}`;
   document.querySelectorAll('[data-cfg]').forEach((b) => b.classList.toggle('activo', b.dataset.cfg === id));
   document.querySelectorAll('[data-mod]').forEach((b) => b.classList.toggle('activo', b.dataset.mod === estado.mod));
-  document.querySelectorAll('.solo-custom').forEach((el) => { el.style.display = /^mod/.test(estado.mod) ? '' : 'none'; });
 }
 
 const cargas = {};
@@ -560,7 +466,6 @@ window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
   if (e.key === 'm' || e.key === 'M') setModo(estado.modo === 'medir' ? 'inspeccionar' : 'medir');
   if (['1', '2', '3'].includes(e.key)) setConfig('ABC'[+e.key - 1]);
-  if (['q', 'w', 'e'].includes(e.key)) setConfig(estado.cfg, { q: 'serie', w: 'mod', e: 'mod39' }[e.key]);
 });
 
 // ---------------------------------------------------------------------------

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agras T50 · visor 3D</title>
-<meta name="claude:search" content="Visor 3D interactivo de un dron agrícola cuadricóptero coaxial con soportes para tepes en tres configuraciones: brazos y palas desplegados, palas plegadas y transporte. Se puede girar el modelo, ver cotas, medir entre puntos, cortar por secciones e inspeccionar piezas. Interfaz oscura y minimalista, con el dron sobre fondo gris oscuro, similar al visor de Blender.">
+<meta name="claude:search" content="Visor 3D interactivo del dron agrícola DJI Agras T50 de serie, cuadricóptero coaxial, en tres configuraciones: brazos y palas desplegados, palas plegadas y transporte. Se puede girar el modelo, ver cotas, medir entre puntos, cortar por secciones e inspeccionar piezas. Interfaz oscura y minimalista, con el dron sobre fondo gris oscuro, similar al visor de Blender.">
 <link rel="stylesheet" href="css/visor.css">
 <script type="importmap">
 { "imports": {
@@ -22,12 +22,6 @@
 
 <aside id="panel">
   <section>
-    <h3>Modelo</h3>
-    <div class="seg">
-      <button data-mod="serie" title="T50 de serie según el manual DJI">Original</button>
-      <button data-mod="mod" title="Sin tren, soportes portatepes, hélices 54&quot;">Portatepes</button>
-      <button data-mod="mod39" title="Medidas del proyecto, hélices 39&quot;">Proyecto</button>
-    </div>
     <h3>Configuración</h3>
     <div class="seg">
       <button data-cfg="A" title="Brazos y palas desplegados">A</button>
@@ -59,7 +53,7 @@
       <label><input type="checkbox" id="v-detalle"><span>Detalle</span></label>
       <label><input type="checkbox" id="v-env"><span>Envolvente</span></label>
       <label><input type="checkbox" id="v-disco"><span>Hélices</span></label>
-      <label class="solo-custom"><input type="checkbox" id="v-tepe" checked><span>Tepe</span></label>
+      <input type="checkbox" id="v-tepe" hidden>
       <label><input type="checkbox" id="v-transp"><span>Rayos X</span></label>
       <label><input type="checkbox" id="v-rejilla"><span>Rejilla</span></label>
       <label><input type="checkbox" id="v-ejes"><span>Ejes</span></label>

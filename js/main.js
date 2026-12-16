@@ -100,10 +100,10 @@ function etiqueta(texto, clase = 'cota-label') {
 // Modelos y cotas por configuración
 // ---------------------------------------------------------------------------
 const modelos = {}, cotas = {}, envs = {}, cajasEnv = {};
-const matCota = new THREE.LineBasicMaterial({ color: 0x0b5cad, depthTest: false, transparent: true });
-const matCotaDet = new THREE.LineBasicMaterial({ color: 0xa1420b, depthTest: false, transparent: true });
-const matFlecha = new THREE.MeshBasicMaterial({ color: 0x0b5cad, depthTest: false, transparent: true });
-const matFlechaDet = new THREE.MeshBasicMaterial({ color: 0xa1420b, depthTest: false, transparent: true });
+const matCota = new THREE.LineBasicMaterial({ color: 0x3ad6ff, depthTest: false, transparent: true });
+const matCotaDet = new THREE.LineBasicMaterial({ color: 0xffa860, depthTest: false, transparent: true });
+const matFlecha = new THREE.MeshBasicMaterial({ color: 0x3ad6ff, depthTest: false, transparent: true });
+const matFlechaDet = new THREE.MeshBasicMaterial({ color: 0xffa860, depthTest: false, transparent: true });
 
 function cota(grupo, a, b, dir, off, texto, detalle = false) {
   const mat = detalle ? matCotaDet : matCota, mf = detalle ? matFlechaDet : matFlecha;
@@ -275,10 +275,11 @@ function aplicarVisibilidad() {
 function pintarFicha() {
   const id = estado.cfg, def = MODELOS[estado.mod], dims = def.dims[id], e = envs[actual()];
   const ok = [e.L, e.W, e.H].every((v, i) => Math.abs(v - dims[i]) <= 5);
-  $('#ficha').innerHTML = `<table><tr><td>L × An × Al</td><td class="v">${fmt(dims[0])} × ${fmt(dims[1])} × ${fmt(dims[2])}</td><td class="${ok ? 'ok' : 'ko'}" title="Modelo 3D frente a medida oficial (±5 mm)">${ok ? '✓' : '⚠'}</td></tr></table>`;
-  $('#titulo-cfg').textContent = `${def.corto} · ${id}`;
+  const c = (n, v) => `<td><em>${n}</em><b>${fmt(v)}</b></td>`;
+  $('#ficha').innerHTML = `<table><tr>${c('LARGO', dims[0])}${c('ANCHO', dims[1])}${c('ALTO', dims[2])}</tr></table>
+    <div class="estado ${ok ? '' : 'ko'}">${ok ? '● COINCIDE CON FICHA OFICIAL' : '▲ DESVIACIÓN > 5 mm'}</div>`;
+  $('#titulo-cfg').textContent = `Config ${id}`;
   document.querySelectorAll('[data-cfg]').forEach((b) => b.classList.toggle('activo', b.dataset.cfg === id));
-  document.querySelectorAll('[data-mod]').forEach((b) => b.classList.toggle('activo', b.dataset.mod === estado.mod));
 }
 
 const cargas = {};
@@ -545,8 +546,14 @@ $('#presentacion').addEventListener('click', () => {
 });
 window.T50 = { exportarGLB, exportarSTL, setConfig, vista, envs, modelos, camara, estado };
 
-$('#panel-toggle').addEventListener('click', () => { document.body.classList.toggle('panel-oculto'); setTimeout(tamano, 260); });
-$('#panel').addEventListener('transitionend', tamano);
+// menú flotante: se cierra al hacer clic fuera
+$('#panel-toggle').addEventListener('click', (e) => { e.stopPropagation(); document.body.classList.toggle('panel-oculto'); });
+$('#panel-cerrar').addEventListener('click', () => document.body.classList.add('panel-oculto'));
+document.addEventListener('pointerdown', (e) => {
+  if (document.body.classList.contains('panel-oculto')) return;
+  if (e.target.closest('#panel, #panel-toggle')) return;
+  document.body.classList.add('panel-oculto');
+});
 
 // ---------------------------------------------------------------------------
 // Bucle

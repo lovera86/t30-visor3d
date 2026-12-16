@@ -15,82 +15,84 @@
 </head>
 <body>
 <header>
-  <button id="panel-toggle" class="ico" title="Panel">☰</button>
-  <h1>Agras T50</h1>
-  <p id="titulo-cfg"></p>
+  <button id="panel-toggle" class="ico" title="Menú"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h16"/></svg></button>
+  <div class="marca"><span class="logo"></span><h1>AGRAS T50</h1><span class="sep"></span><p id="titulo-cfg"></p></div>
+  <div class="hud-der"><span class="led"></span><span>MODELO 3D · mm</span></div>
 </header>
 
 <aside id="panel">
+  <div class="panel-cab"><span>Panel de control</span><button id="panel-cerrar" class="ico" title="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+
   <section>
-    <h3>Configuración</h3>
-    <div class="seg">
-      <button data-cfg="A" title="Brazos y palas desplegados">A</button>
-      <button data-cfg="B" title="Palas plegadas">B</button>
-      <button data-cfg="C" title="Transporte">C</button>
+    <h3><i>01</i>Configuración</h3>
+    <div class="seg cfg">
+      <button data-cfg="A" title="Brazos y palas desplegados"><b>A</b><small>Vuelo</small></button>
+      <button data-cfg="B" title="Palas plegadas"><b>B</b><small>Palas</small></button>
+      <button data-cfg="C" title="Transporte"><b>C</b><small>Transporte</small></button>
     </div>
     <div id="ficha"></div>
   </section>
 
   <section>
-    <h3>Vista</h3>
-    <div class="seg">
-      <button data-vista="iso">Iso</button>
-      <button data-vista="alzado">Frente</button>
-      <button data-vista="perfil">Lado</button>
-      <button data-vista="planta">Planta</button>
-      <button id="presentacion" title="Vista limpia">●</button>
+    <h3><i>02</i>Vista</h3>
+    <div class="seg iconos">
+      <button data-vista="iso" title="Isométrica"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></button>
+      <button data-vista="alzado" title="Frente"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/><path d="M4 12h16"/></svg></button>
+      <button data-vista="perfil" title="Lado"><svg viewBox="0 0 24 24"><path d="M3 15h18M6 15V9h12v6M9 9V6h6v3"/></svg></button>
+      <button data-vista="planta" title="Planta"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8 8l8 8M16 8l-8 8"/></svg></button>
+      <button id="presentacion" title="Vista limpia"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2.5"/></svg></button>
     </div>
-    <div class="seg">
-      <button data-cam="persp" class="activo">Perspectiva</button>
-      <button data-cam="orto">Ortográfica</button>
+    <div class="seg iconos txt">
+      <button data-cam="persp" class="activo" title="Perspectiva"><svg viewBox="0 0 24 24"><path d="M3 6l6 2v8l-6 2zM9 8l12-3v14l-12-3"/></svg><span>Persp.</span></button>
+      <button data-cam="orto" title="Ortográfica"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 12h16M12 4v16" opacity=".5"/></svg><span>Orto.</span></button>
     </div>
   </section>
 
   <section class="vis">
-    <h3>Mostrar</h3>
-    <div class="chips">
+    <h3><i>03</i>Capas</h3>
+    <div class="capas">
       <label><input type="checkbox" id="v-cotas"><span>Cotas</span></label>
       <label><input type="checkbox" id="v-detalle"><span>Detalle</span></label>
       <label><input type="checkbox" id="v-env"><span>Envolvente</span></label>
-      <label><input type="checkbox" id="v-disco"><span>Hélices</span></label>
-      <input type="checkbox" id="v-tepe" hidden>
+      <label><input type="checkbox" id="v-disco"><span>Discos hélice</span></label>
       <label><input type="checkbox" id="v-transp"><span>Rayos X</span></label>
       <label><input type="checkbox" id="v-rejilla"><span>Rejilla</span></label>
       <label><input type="checkbox" id="v-ejes"><span>Ejes</span></label>
     </div>
+    <input type="checkbox" id="v-tepe" hidden>
     <input type="checkbox" id="v-ao" checked hidden>
     <input type="checkbox" id="v-girar" hidden>
   </section>
 
   <section>
-    <h3>Medir</h3>
-    <div class="seg">
-      <button data-modo="inspeccionar" class="activo">Señalar</button>
-      <button data-modo="medir" title="Tecla M">Medir</button>
-      <button id="m-borrar" title="Borrar medidas">✕</button>
+    <h3><i>04</i>Medición</h3>
+    <div class="seg iconos txt">
+      <button data-modo="inspeccionar" class="activo" title="Seleccionar pieza"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-2 6z"/></svg><span>Pieza</span></button>
+      <button data-modo="medir" title="Medir (M)"><svg viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg><span>Medir</span></button>
+      <button id="m-borrar" title="Borrar medidas"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button>
     </div>
-    <label class="mini"><input type="checkbox" id="m-snap" checked> Ajustar a vértice</label>
+    <label class="mini"><input type="checkbox" id="m-snap" checked><span class="sw"></span>Ajustar a vértice</label>
     <p id="m-estado" class="nota"></p>
     <ul id="m-lista"></ul>
     <div id="pieza"></div>
   </section>
 
   <section>
-    <h3>Corte</h3>
+    <h3><i>05</i>Corte</h3>
     <div class="fila">
-      <label class="mini"><input type="checkbox" id="s-activa"> Activo</label>
+      <label class="mini"><input type="checkbox" id="s-activa"><span class="sw"></span>Activo</label>
       <select id="s-eje"><option value="x">X</option><option value="y">Y</option><option value="z">Z</option></select>
-      <span id="s-valor"></span>
+      <span id="s-valor" class="mono"></span>
     </div>
     <input type="range" id="s-pos" min="-1500" max="1500" value="0" step="5">
   </section>
 
   <section>
-    <h3>Descargar</h3>
-    <div class="seg">
-      <button id="e-glb">GLB</button>
-      <button id="e-stl">STL</button>
-      <button id="e-png">PNG</button>
+    <h3><i>06</i>Exportar</h3>
+    <div class="seg iconos txt">
+      <button id="e-glb"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>GLB</span></button>
+      <button id="e-stl"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>STL</span></button>
+      <button id="e-png"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>PNG</span></button>
     </div>
     <p id="archivos" hidden></p>
     <p id="nota-modelo" hidden></p>

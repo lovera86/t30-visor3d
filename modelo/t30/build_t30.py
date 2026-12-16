@@ -87,8 +87,7 @@ def build_fuselaje():
     # Compartimento de la batería (16) y batería de vuelo con asa
     box('Compartimento de la batería', (-240, 0, 495), (240, 2 * BW - 30, 330), D, c, bev=16, segs=3)
     box('Batería de vuelo inteligente', (-240, 0, 655), (200, 380, 90), K, c, bev=12, segs=3)
-    for k, a in enumerate((0.32, -0.32)):
-        box(f'Nervio de la batería {k + 1}', (-240, 0, 702), (14, 400, 6), D, c, rot=Euler((0, 0, math.pi / 2 + a)))
+    box('Tapa superior de la batería', (-240, 0, 701), (170, 340, 4), D, c, bev=1)
     cyl_between('Asa de la batería', (-240, -110, 720), (-240, 110, 720), 22, K, c)
     for k, sy in enumerate((1, -1)):
         box(f'Soporte asa {k + 1}', (-240, sy * 110, 708), (26, 18, 24), K, c, bev=3)
